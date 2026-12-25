@@ -1,4 +1,4 @@
-//! Kelly sizing, compound interest and DCF valuation.
+//! Kelly sizing, GARCH volatility, compound interest and DCF valuation.
 //!
 //! # Examples
 //!
@@ -8,6 +8,12 @@
 //! // A 60% win rate at 2:1 stakes 40% of capital.
 //! assert!((position_size_kelly(10_000.0, 0.6, 2.0) - 4_000.0).abs() < 1e-9);
 //! ```
+
+use crate::error::{Error, Result};
+use crate::garch;
+
+/// Trading days per year, used to annualise daily figures.
+pub const TRADING_DAYS_PER_YEAR: f64 = 252.0;
 
 /// The default discount rate used when no beta is known, as a multiplier.
 pub const DEFAULT_DISCOUNT_RATE: f64 = 1.09;
@@ -184,4 +190,58 @@ pub fn intrinsic_value_using_dcf(inputs: &DcfInputs) -> f64 {
     }
 
     present_value_of_cash_flow_total / shares as f64
+}
+
+/// Calculates an annualized volatility forecast using a GARCH(1,1) model.
+///
+/// Models volatility clustering with a constant-mean GARCH(1,1), forecasts
+/// one-step-ahead variance and annualises it over
+/// [`TRADING_DAYS_PER_YEAR`]. `closes` is the close price series in
+/// chronological order; percentage returns are taken from it the way the
+/// Python library does.
+///
+/// # Errors
+///
+/// Returns [`Error::InvalidInput`] if there are fewer than eleven closes, a
+/// close is not strictly positive, or the returns have zero variance. The
+/// Python implementation produces `NaN` or raises from inside `arch` in those
+/// cases; this reports them instead.
+///
+/// # Examples
+///
+/// ```
+/// use eetc_utils::finance::garch_annualized_volatility;
+///
+/// let closes: Vec<f64> = (0..200)
+///     .map(|i| 100.0 * (1.0 + 0.01 * ((i as f64) * 0.7).sin()))
+///     .collect();
+///
+/// let volatility = garch_annualized_volatility(&closes)?;
+/// assert!(volatility > 0.0);
+/// # Ok::<(), eetc_utils::Error>(())
+/// ```
+pub fn garch_annualized_volatility(closes: &[f64]) -> Result<f64> {
+    let returns = percentage_returns(closes)?;
+    let model = garch::fit(&returns)?;
+
+    Ok(model.variance_forecast.sqrt() * TRADING_DAYS_PER_YEAR.sqrt() / 100.0)
+}
+
+/// Returns percentage changes between consecutive closes, as `arch` is fed.
+fn percentage_returns(closes: &[f64]) -> Result<Vec<f64>> {
+    if closes.len() < 2 {
+        return Err(Error::InvalidInput(
+            "need at least two closes to compute a return".to_owned(),
+        ));
+    }
+    if closes.iter().any(|c| !c.is_finite() || *c <= 0.0) {
+        return Err(Error::InvalidInput(
+            "closes must all be finite and strictly positive".to_owned(),
+        ));
+    }
+
+    Ok(closes
+        .windows(2)
+        .map(|pair| 100.0 * (pair[1] / pair[0] - 1.0))
+        .collect())
 }

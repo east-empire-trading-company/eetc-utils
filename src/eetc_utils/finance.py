@@ -30,7 +30,7 @@ def garch_annualized_volatility(df: pd.DataFrame) -> float:
 
     # get the variance forecast
     forecast = res.forecast(horizon=1, reindex=False)
-    variance_forecast = forecast.variance.iloc[-1][0]
+    variance_forecast = forecast.variance.iloc[-1].iloc[0]
 
     # compute the annualized volatility forecast
     volatility_forecast = np.sqrt(variance_forecast)

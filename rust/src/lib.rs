@@ -28,6 +28,7 @@
 
 pub mod error;
 pub mod finance;
+mod garch;
 pub mod options;
 
 pub use crate::error::{Error, Result};

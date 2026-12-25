@@ -129,7 +129,7 @@ def test_garch_annualized_volatility_returns_positive_float(mock_arch_model):
     mock_model = Mock()
     mock_res = Mock()
     mock_forecast = Mock()
-    mock_forecast.variance = pd.DataFrame([[0.01]])
+    mock_forecast.variance = pd.DataFrame([[0.01]], columns=["h.1"])
     mock_res.forecast.return_value = mock_forecast
     mock_model.fit.return_value = mock_res
     mock_arch_model.return_value = mock_model

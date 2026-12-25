@@ -10,9 +10,15 @@ Run from the repository root:
     uv run python scripts/generate_vectors.py
 """
 
+import contextlib
+import io
 import json
 import pathlib
 from typing import Any
+
+import numpy as np
+import pandas as pd
+from arch import arch_model
 
 from eetc_utils import finance, options
 
@@ -210,6 +216,76 @@ def _finance_vectors() -> dict[str, list[dict[str, Any]]]:
     }
 
 
+def _price_series(seed: int, count: int, drift: float, vol: float) -> list[float]:
+    """Return a deterministic synthetic close series.
+
+    Args:
+        seed: Seed for the generator, so the series is reproducible.
+        count: Number of closes.
+        drift: Mean daily log return.
+        vol: Daily log return standard deviation.
+
+    Returns:
+        The close prices, in chronological order.
+    """
+    rng = np.random.default_rng(seed)
+    log_returns = rng.normal(drift, vol, count)
+
+    return [round(c, 6) for c in 100.0 * np.exp(np.cumsum(log_returns))]
+
+
+def _clustered_series(seed: int, count: int) -> list[float]:
+    """Return a series with a volatility shock, which is what GARCH is for."""
+    rng = np.random.default_rng(seed)
+    vols = np.where(np.arange(count) < count // 2, 0.008, 0.028)
+    log_returns = rng.normal(0.0002, 1.0, count) * vols
+
+    return [round(c, 6) for c in 100.0 * np.exp(np.cumsum(log_returns))]
+
+
+def _garch_vectors() -> dict[str, list[dict[str, Any]]]:
+    """Return the test vectors for the GARCH volatility forecast.
+
+    Records the fitted parameters alongside the annualized volatility so that a
+    divergence points at the stage that caused it rather than only the result.
+    """
+    series: list[tuple[str, list[float]]] = [
+        ("moderate_vol_300", _price_series(7, 300, 0.0004, 0.012)),
+        ("high_vol_250", _price_series(11, 250, -0.0002, 0.031)),
+        ("low_vol_400", _price_series(23, 400, 0.0003, 0.004)),
+        ("clustered_320", _clustered_series(42, 320)),
+        ("short_120", _price_series(99, 120, 0.0001, 0.017)),
+    ]
+
+    cases: list[dict[str, Any]] = []
+    for name, closes in series:
+        df = pd.DataFrame({"close": closes})
+
+        # arch reports convergence on stdout; the value is what matters here.
+        with contextlib.redirect_stdout(io.StringIO()):
+            expected = finance.garch_annualized_volatility(df)
+
+            returns = 100 * pd.Series(closes).pct_change().dropna()
+            fitted = arch_model(returns).fit(disp="off", show_warning=False)
+
+        cases.append(
+            {
+                "name": name,
+                "args": {"closes": closes},
+                "expected": float(expected),
+                "params": {
+                    "mu": float(fitted.params["mu"]),
+                    "omega": float(fitted.params["omega"]),
+                    "alpha": float(fitted.params["alpha[1]"]),
+                    "beta": float(fitted.params["beta[1]"]),
+                },
+                "loglikelihood": float(fitted.loglikelihood),
+            }
+        )
+
+    return {"garch_annualized_volatility": cases}
+
+
 def main() -> None:
     """Write testdata/vectors.json."""
     vectors: dict[str, Any] = {
@@ -220,6 +296,7 @@ def main() -> None:
         ),
         **_options_vectors(),
         **_finance_vectors(),
+        **_garch_vectors(),
     }
 
     VECTORS_PATH.parent.mkdir(exist_ok=True)
