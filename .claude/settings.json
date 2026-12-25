@@ -49,6 +49,7 @@
       "Bash(make test-python)"
     ],
     "deny": [
+      "Edit(./.crates-io-token)",
       "Edit(./.env)",
       "Edit(./.env.*)",
       "Edit(./.pypirc)",
@@ -65,6 +66,7 @@
       "Edit(~/.npmrc)",
       "Edit(~/.pypirc)",
       "Edit(~/.ssh/**)",
+      "Read(./.crates-io-token)",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(./.pypirc)",

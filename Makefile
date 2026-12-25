@@ -52,7 +52,7 @@ publish-crate-on-crates-io-test:
 	cargo publish --dry-run
 
 publish-crate-on-crates-io:
-	cargo publish
+	CARGO_REGISTRY_TOKEN=$$(cat .crates-io-token) cargo publish
 
 # --- General ---
 

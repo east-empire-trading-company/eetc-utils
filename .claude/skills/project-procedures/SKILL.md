@@ -43,8 +43,8 @@ description: >
    concept it belongs to.
 4. Add a test that sets it with `monkeypatch.setenv` and asserts the behaviour
    change, as `src/python/tests/test_logging.py` does for `LOG_FORMAT` and `LOG_LEVEL`.
-5. Never commit a value: `.pypirc` is the only credentials file and stays
-   git-ignored.
+5. Never commit a value: `.pypirc` and `.crates-io-token` are the only
+   credentials files and stay git-ignored.
 
 ## Release a new version to PyPI and crates.io
 
@@ -62,8 +62,9 @@ version (CLAUDE.md Rule 11).
 4. Commit the bump as `chore: release <version>` (see
    `anorak:git-conventions`).
 5. Check that `.pypirc` exists in the repo root with `[testpypi]` and `[pypi]`
-   token sections — the Makefile greps the token out of it. Do not read or
-   print the file.
+   token sections — the Makefile greps the token out of it — and that
+   `.crates-io-token` exists there, holding only the crates.io token. Do not
+   read or print either file.
 6. Publish to TestPyPI first: `make publish-package-on-pypi-test`. It wipes
    `dist/`, runs `uv build` and uploads to the `testpypi` index.
 7. Install from TestPyPI into a throwaway environment and import the changed
@@ -71,6 +72,6 @@ version (CLAUDE.md Rule 11).
 8. Run `make publish-crate-on-crates-io-test` (a `cargo publish --dry-run`)
    and fix anything it reports before publishing either package.
 9. Publish for real: `make publish-package-on-pypi`, then
-   `make publish-crate-on-crates-io` (needs a prior `cargo login`; never read
-   or print `~/.cargo/credentials.toml`).
+   `make publish-crate-on-crates-io`, which passes `.crates-io-token` to
+   `cargo publish` as `CARGO_REGISTRY_TOKEN`.
 10. Tag the release once (`git tag v<version>`) and push the tag.

@@ -75,12 +75,12 @@ Skills: `anorak:git-conventions` (commit messages, branch names),
 Small project — work and commit directly on `master`. Only branch or open a PR
 when the user explicitly asks.
 
-**10. NEVER publish to PyPI or crates.io, or read `.pypirc`, on your own initiative**
+**10. NEVER publish to PyPI or crates.io, or read `.pypirc` or `.crates-io-token`, on your own initiative**
 `make publish-package-on-pypi`, `make publish-package-on-pypi-test` and
 `make publish-crate-on-crates-io` are irreversible: a version number can never
 be reused. Run one only when the user asks for that exact step, and follow
-`project-procedures`. `.pypirc` holds the upload tokens and is never read or
-printed.
+`project-procedures`. `.pypirc` and `.crates-io-token` hold the upload tokens
+and are never read or printed.
 
 **11. The Python package and the Rust crate share one version and release together**
 `version` in `pyproject.toml` and in `Cargo.toml` is always the same number.
@@ -101,6 +101,7 @@ Follow `project-procedures`.
 | `Makefile` | sync, upgrade, reformat, lint, test, build and publish targets for both halves |
 | `README.md` | the public API documentation; update it whenever the API changes |
 | `.pypirc` | PyPI upload tokens (secrets — DO NOT READ) |
+| `.crates-io-token` | crates.io upload token (secret — DO NOT READ) |
 
 ## Project-Specific Commands
 
@@ -149,4 +150,5 @@ editable from `src/python/`. All manifests sit at the root, so run `uv` and
 - `Engine` (`strategy/engine.py`) and `BacktestEngine`
   (`strategy/backtesting/engine.py`) are near-identical: a fix to the bar loop,
   the `context` dict or the result files almost certainly belongs in both.
-- No API key, token or `.pypirc` content in code, tests, logs or docs.
+- No API key, token, `.pypirc` or `.crates-io-token` content in code, tests,
+  logs or docs.

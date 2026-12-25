@@ -422,6 +422,18 @@ To generate API tokens:
 
 The Makefile commands automatically read credentials from `.pypirc` and pass them to `uv publish` via the `UV_PUBLISH_TOKEN` environment variable.
 
+### Publishing to crates.io
+
+The crate is released together with the Python package, under the same version.
+Put your crates.io API token (from https://crates.io/settings/tokens, with the
+`publish-new` and `publish-update` scopes) alone in a `.crates-io-token` file in the
+project root; it is git-ignored like `.pypirc`. Then:
+
+```bash
+make publish-crate-on-crates-io-test   # cargo publish --dry-run, no token needed
+make publish-crate-on-crates-io        # passes the token as CARGO_REGISTRY_TOKEN
+```
+
 ## Rust
 
 The Rust crate lives in [`src/rust/`](src/rust/) and covers every module the Python

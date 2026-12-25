@@ -237,3 +237,6 @@ dmypy.json
 
 # PyPi
 .pypirc
+
+# crates.io
+.crates-io-token
