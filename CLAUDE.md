@@ -75,11 +75,18 @@ Skills: `anorak:git-conventions` (commit messages, branch names),
 Small project — work and commit directly on `master`. Only branch or open a PR
 when the user explicitly asks.
 
-**10. NEVER publish to PyPI or read `.pypirc` on your own initiative**
-`make publish-package-on-pypi` and `make publish-package-on-pypi-test` are
-irreversible: a version number can never be reused. Run either only when the
-user asks for that exact step, and follow `project-procedures`. `.pypirc`
-holds the upload tokens and is never read or printed.
+**10. NEVER publish to PyPI or crates.io, or read `.pypirc`, on your own initiative**
+`make publish-package-on-pypi`, `make publish-package-on-pypi-test` and
+`make publish-crate-on-crates-io` are irreversible: a version number can never
+be reused. Run one only when the user asks for that exact step, and follow
+`project-procedures`. `.pypirc` holds the upload tokens and is never read or
+printed.
+
+**11. The Python package and the Rust crate share one version and release together**
+`version` in `pyproject.toml` and in `Cargo.toml` is always the same number.
+A release bumps both in one commit, publishes to both PyPI and crates.io, and
+gets one `v<version>` tag. Never bump, publish or tag one without the other.
+Follow `project-procedures`.
 
 ## Key Files
 
@@ -90,7 +97,7 @@ holds the upload tokens and is never read or printed.
 | `src/python/eetc_utils/options.py` | Black-Scholes, GEX, IV conversion |
 | `src/python/eetc_utils/logging.py` | `configure_logging()` and the Cloud Logging JSON formatter |
 | `src/python/tests/conftest.py` | every fixture; add new mock payloads here, not in the test file |
-| `pyproject.toml` | version to bump on release, deps, `uv_build` backend |
+| `pyproject.toml` | version to bump on release (with `Cargo.toml`, Rule 11), deps, `uv_build` backend |
 | `Makefile` | sync, upgrade, reformat, lint, test, build and publish targets for both halves |
 | `README.md` | the public API documentation; update it whenever the API changes |
 | `.pypirc` | PyPI upload tokens (secrets — DO NOT READ) |

@@ -3,8 +3,8 @@ name: project-procedures
 description: >
   Step-by-step procedures for eetc-utils's recurring multi-step tasks: add a
   method to the EETC Data Hub client, add an environment variable, and release
-  a new version to PyPI (TestPyPI first, then production). Use before starting
-  one of these tasks.
+  a new version to PyPI and crates.io together (TestPyPI and a dry run first,
+  then production). Use before starting one of these tasks.
 ---
 
 # EETC Utils: Procedures
@@ -46,12 +46,19 @@ description: >
 5. Never commit a value: `.pypirc` is the only credentials file and stays
    git-ignored.
 
-## Release a new version to PyPI
+## Release a new version to PyPI and crates.io
 
-1. Make sure `uv run pytest` is green and the working tree is clean.
-2. Bump `version` in the `[project]` section of `pyproject.toml` (semver: patch
-   for a fix, minor for a new public function or client method).
-3. Update `README.md` if the public API changed, and run `make reformat-python`.
+The Python package and the Rust crate always release together under one
+version (CLAUDE.md Rule 11).
+
+1. Make sure `make test-python` and `make test-rust` are green and the working
+   tree is clean.
+2. Bump `version` to the same number in the `[project]` section of
+   `pyproject.toml` and the `[package]` section of `Cargo.toml` (semver: patch
+   for a fix, minor for a new public function or client method, in either
+   half). Let `cargo` refresh `Cargo.lock`.
+3. Update `README.md` if the public API changed, and run `make reformat-python`
+   and `make reformat-rust`.
 4. Commit the bump as `chore: release <version>` (see
    `anorak:git-conventions`).
 5. Check that `.pypirc` exists in the repo root with `[testpypi]` and `[pypi]`
@@ -61,5 +68,9 @@ description: >
    `dist/`, runs `uv build` and uploads to the `testpypi` index.
 7. Install from TestPyPI into a throwaway environment and import the changed
    module to confirm the sdist is usable.
-8. Publish for real: `make publish-package-on-pypi`.
-9. Tag the release (`git tag v<version>`) and push the tag.
+8. Run `make publish-crate-on-crates-io-test` (a `cargo publish --dry-run`)
+   and fix anything it reports before publishing either package.
+9. Publish for real: `make publish-package-on-pypi`, then
+   `make publish-crate-on-crates-io` (needs a prior `cargo login`; never read
+   or print `~/.cargo/credentials.toml`).
+10. Tag the release once (`git tag v<version>`) and push the tag.

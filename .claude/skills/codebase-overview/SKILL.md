@@ -40,9 +40,9 @@ state on disk is the JSON and CSV result files a backtest writes.
 ### Root
 
 - `CLAUDE.md` — the workflow rules, commands, testing rules and review checklist for this repo
-- `pyproject.toml` — package metadata, deps and the `uv_build` backend (`module-root = "src/python"`); version lives here
+- `pyproject.toml` — package metadata, deps and the `uv_build` backend (`module-root = "src/python"`); version lives here, always equal to `Cargo.toml`'s
 - `uv.lock` — resolved dependency lockfile (do not edit by hand)
-- `Cargo.toml` — crate metadata, the `src/rust/` lib and test paths, the `include` list that keeps Python out of the `.crate`, pinned dependency features and the clippy lint table
+- `Cargo.toml` — crate metadata (version always equal to `pyproject.toml`'s), the `src/rust/` lib and test paths, the `include` list that keeps Python out of the `.crate`, pinned dependency features and the clippy lint table
 - `Makefile` — the everyday targets for both halves: sync, upgrade, reformat, lint, test, build, publish
 - `ruff.toml` — lint and format rule selection, pinned to `py314` and an 88-column line length
 - `README.md` — public API documentation with usage examples per module
