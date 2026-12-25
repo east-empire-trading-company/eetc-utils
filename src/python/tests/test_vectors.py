@@ -15,7 +15,6 @@ TOLERANCE = 1e-12
 GARCH_TOLERANCE = 1e-3
 
 
-
 def _assert_close(actual, expected, case):
     assert actual == pytest.approx(expected, rel=TOLERANCE, abs=TOLERANCE), case
 
