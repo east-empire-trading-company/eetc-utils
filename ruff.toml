@@ -1,0 +1,47 @@
+# Recommended ruff config for a project that uses anorak:python-code-style.
+# Every rule selected here is one the skill no longer spends tokens on; the
+# skill's linted.md lists them by code. Keep the selection; adjust
+# target-version, line-length and per-file-ignores to the project.
+#
+# Run: ruff check . && ruff format --check .
+
+line-length = 88
+target-version = "py314"  # match requires-python
+
+[lint]
+select = [
+  "F",       # pyflakes
+  "E", "W",  # pycodestyle
+  "I",       # isort: import order and grouping
+  "N",       # pep8-naming
+  "D",       # pydocstyle, google convention below
+  "UP",      # pyupgrade: current syntax for the target version
+  "B",       # bugbear: mutable defaults, raise ... from, jumps in finally
+  "BLE",     # no blind except
+  "C4",      # comprehensions
+  "G",       # logging format: no f-string in a log call
+  "RET",     # consistent returns
+  "SIM",     # simplifications
+  "T20",     # no print
+  "TID",     # absolute imports
+  "TRY",     # exception handling
+  "RUF",     # ruff-specific, including implicit Optional
+  "S101",    # no assert outside tests
+  "S113",    # no request without a timeout
+  "TD003", "TD004", "TD005",  # a TODO links to an issue, not an author
+  "D401", "D204",  # the google convention excludes these two; the skill wants them
+]
+ignore = [
+  "D107",    # __init__: the class docstring documents it
+  "E501",    # line length belongs to the formatter
+  "TRY003",  # the skill asks for a specific message at the raise site
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["S101", "D100", "D101", "D102", "D103", "D104"]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.flake8-tidy-imports]
+ban-relative-imports = "all"
