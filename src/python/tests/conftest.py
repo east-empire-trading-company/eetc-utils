@@ -2,8 +2,8 @@ import json
 import logging
 import pathlib
 
-import pytest
 import pandas as pd
+import pytest
 
 from eetc_utils.clients.claude import ClaudeClient
 from eetc_utils.clients.eetc_data import EETCDataClient
@@ -12,59 +12,49 @@ from eetc_utils.clients.eetc_notifications import EETCNotificationsClient
 
 @pytest.fixture
 def api_key():
-    """
-    Fixture providing a test API key.
+    """Fixture providing a test API key.
 
     :return: Test API key string.
     """
-
     return "test-api-key-123"
 
 
 @pytest.fixture
 def data_client(api_key):
-    """
-    Fixture providing an EETCDataClient instance.
+    """Fixture providing an EETCDataClient instance.
 
     :param api_key: API key from the api_key fixture.
     :return: EETCDataClient instance for testing.
     """
-
     return EETCDataClient(api_key=api_key)
 
 
 @pytest.fixture
 def notifications_client(api_key):
-    """
-    Fixture providing an EETCNotificationsClient instance.
+    """Fixture providing an EETCNotificationsClient instance.
 
     :param api_key: API key from the api_key fixture.
     :return: EETCNotificationsClient instance for testing.
     """
-
     return EETCNotificationsClient(api_key=api_key)
 
 
 @pytest.fixture
 def claude_client(api_key):
-    """
-    Fixture providing a ClaudeClient instance.
+    """Fixture providing a ClaudeClient instance.
 
     :param api_key: API key from the api_key fixture.
     :return: ClaudeClient instance for testing.
     """
-
     return ClaudeClient(api_key=api_key)
 
 
 @pytest.fixture
 def mock_price_data():
-    """
-    Fixture providing sample price data response.
+    """Fixture providing sample price data response.
 
     :return: List of dictionaries representing price data.
     """
-
     return [
         {
             "symbol": "AAPL",
@@ -89,12 +79,10 @@ def mock_price_data():
 
 @pytest.fixture
 def mock_fundamentals_data():
-    """
-    Fixture providing sample fundamentals data response.
+    """Fixture providing sample fundamentals data response.
 
     :return: List of dictionaries representing fundamentals data.
     """
-
     return [
         {
             "symbol": "AAPL",
@@ -109,12 +97,10 @@ def mock_fundamentals_data():
 
 @pytest.fixture
 def mock_indicator_data():
-    """
-    Fixture providing sample indicator data response.
+    """Fixture providing sample indicator data response.
 
     :return: List of dictionaries representing indicator data.
     """
-
     return [
         {
             "name": "GDP",
@@ -133,12 +119,10 @@ def mock_indicator_data():
 
 @pytest.fixture
 def mock_indicators_list():
-    """
-    Fixture providing sample indicators list response.
+    """Fixture providing sample indicators list response.
 
     :return: Dictionary mapping frequencies to indicator names.
     """
-
     return {
         "Quarterly": ["GDP", "Unemployment Rate"],
         "Monthly": ["CPI", "Inflation Rate"],
@@ -148,12 +132,10 @@ def mock_indicators_list():
 
 @pytest.fixture
 def mock_companies_data():
-    """
-    Fixture providing sample companies data response.
+    """Fixture providing sample companies data response.
 
     :return: Dictionary containing company data.
     """
-
     return {
         "companies": [
             {
@@ -174,12 +156,10 @@ def mock_companies_data():
 
 @pytest.fixture
 def mock_orders_data():
-    """
-    Fixture providing sample orders data response.
+    """Fixture providing sample orders data response.
 
     :return: List of dictionaries representing order data.
     """
-
     return [
         {
             "order_id": "order_123",
@@ -198,12 +178,10 @@ def mock_orders_data():
 
 @pytest.fixture
 def mock_roguetrader_signals_data():
-    """
-    Fixture providing sample RogueTrader signals data response.
+    """Fixture providing sample RogueTrader signals data response.
 
     :return: List of dictionaries representing RogueTrader signals data.
     """
-
     return [
         {
             "date": "2024-01-15",
@@ -230,12 +208,10 @@ def mock_roguetrader_signals_data():
 
 @pytest.fixture
 def sample_ohlc_dataframe():
-    """
-    Fixture providing sample OHLC DataFrame for finance calculations.
+    """Fixture providing sample OHLC DataFrame for finance calculations.
 
     :return: DataFrame with OHLC price data.
     """
-
     data = {
         "date": pd.date_range(start="2024-01-01", periods=30, freq="D").strftime(
             "%Y-%m-%d"
@@ -252,12 +228,10 @@ def sample_ohlc_dataframe():
 
 @pytest.fixture
 def sample_daily_ohlc_for_weekly_conversion():
-    """
-    Fixture providing daily OHLC data for weekly conversion testing.
+    """Fixture providing daily OHLC data for weekly conversion testing.
 
     :return: DataFrame with daily OHLC data spanning multiple weeks.
     """
-
     data = {
         "date": [
             "2024-01-01",
@@ -294,11 +268,9 @@ def sample_daily_ohlc_for_weekly_conversion():
 
 @pytest.fixture
 def restore_root_logger():
-    """
-    Fixture restoring the root logger's handlers and level after a test that
+    """Fixture restoring the root logger's handlers and level after a test that
     calls configure_logging.
     """
-
     root = logging.getLogger()
     handlers, level = root.handlers[:], root.level
     yield root

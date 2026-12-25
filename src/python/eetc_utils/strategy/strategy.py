@@ -1,12 +1,10 @@
 from abc import ABC, abstractmethod
-from typing import Dict, Any
 
 import pandas as pd
 
 
 class Strategy(ABC):
-    """
-    Base class for strategies. This class provides a simple interface/framework
+    """Base class for strategies. This class provides a simple interface/framework
     for how a strategy is built.
     """
 
@@ -15,16 +13,14 @@ class Strategy(ABC):
 
     @abstractmethod
     def on_start(self):
-        """
-        Method that houses logic for data fetching, pre-processing, pre-market
+        """Method that houses logic for data fetching, pre-processing, pre-market
         calculations, model training/initialization etc.
         """
         pass
 
     @abstractmethod
-    def on_data(self, data: Dict | pd.DataFrame):
-        """
-        Method that houses logic for evaluating data that comes in, executing
+    def on_data(self, data: dict | pd.DataFrame):
+        """Method that houses logic for evaluating data that comes in, executing
         trades, managing positions, etc.
         :param data: Input data (bar, tick, other.)
         """
@@ -32,16 +28,14 @@ class Strategy(ABC):
 
     @abstractmethod
     def on_stop(self):
-        """
-        Method that houses logic for cleaning up connections, closing positions,
+        """Method that houses logic for cleaning up connections, closing positions,
         post-processing, saving data, etc.
         """
         pass
 
     @abstractmethod
     def run(self):
-        """
-        Method that houses logic for calling on_start(), on_data() and on_stop()
+        """Method that houses logic for calling on_start(), on_data() and on_stop()
         and any other "glue" logic.
 
         Example:

@@ -1,5 +1,6 @@
-import pytest
 from unittest.mock import Mock, patch
+
+import pytest
 from requests import HTTPError
 
 from eetc_utils.clients.eetc_notifications import EETCNotificationsClient

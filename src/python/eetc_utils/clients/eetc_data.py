@@ -1,4 +1,4 @@
-from typing import Union, List, Dict, Any, Optional
+from typing import Any
 
 import pandas as pd
 import requests
@@ -9,8 +9,7 @@ PRICE_BATCH_SIZE = 500
 
 
 class EETCDataClient:
-    """
-    Client for interacting with the EETC Data Hub API.
+    """Client for interacting with the EETC Data Hub API.
 
     Provides methods to fetch historical price data, fundamentals,
     macroeconomic indicators, and trading order records. All methods
@@ -29,11 +28,8 @@ class EETCDataClient:
         self.api_key = api_key
         self.base_url = "https://eetc-data-hub-148296566920.us-east1.run.app/api"
 
-    def _send_http_request(
-        self, url: str, params: Optional[Dict[str, Any]]
-    ) -> Response:
-        """
-        Send an HTTP GET request to the EETC Data Hub API.
+    def _send_http_request(self, url: str, params: dict[str, Any] | None) -> Response:
+        """Send an HTTP GET request to the EETC Data Hub API.
 
         :param url: Full URL endpoint to request.
         :param params: Query parameters to include in the request.
@@ -41,7 +37,6 @@ class EETCDataClient:
         :raises requests.HTTPError: If the response status code is not
             200.
         """
-
         if params is None:
             params = {}
 
@@ -58,14 +53,13 @@ class EETCDataClient:
 
     def get_price_data(
         self,
-        symbols: Union[str, List[str]],
-        date: Optional[str] = None,
-        from_date: Optional[str] = None,
-        to_date: Optional[str] = None,
+        symbols: str | list[str],
+        date: str | None = None,
+        from_date: str | None = None,
+        to_date: str | None = None,
         as_json: bool = False,
-    ) -> Union[pd.DataFrame, List[Dict]]:
-        """
-        Get historical price data for one or more symbols from EETC Data
+    ) -> pd.DataFrame | list[dict]:
+        """Get historical price data for one or more symbols from EETC Data
         Hub via REST API.
 
         Symbols are fetched in alphabetically sorted batches of
@@ -83,7 +77,6 @@ class EETCDataClient:
             symbol and date (default) or list of dicts (if as_json=True).
         :raises requests.HTTPError: If the API request fails.
         """
-
         if isinstance(symbols, str):
             symbols = [symbols]
 
@@ -115,12 +108,11 @@ class EETCDataClient:
         self,
         symbol: str,
         frequency: str = "Quarterly",
-        name: Optional[str] = None,
-        year: Optional[int] = None,
+        name: str | None = None,
+        year: int | None = None,
         as_json: bool = False,
-    ) -> Union[pd.DataFrame, List[Dict]]:
-        """
-        Get historical fundamentals data from EETC Data Hub via REST API.
+    ) -> pd.DataFrame | list[dict]:
+        """Get historical fundamentals data from EETC Data Hub via REST API.
 
         :param symbol: Ticker symbol of the instrument (e.g., "AAPL").
         :param frequency: Frequency of data - "Yearly" or "Quarterly"
@@ -134,7 +126,6 @@ class EETCDataClient:
             (default) or list of dicts (if as_json=True).
         :raises requests.HTTPError: If the API request fails.
         """
-
         url = f"{self.base_url}/fundamentals/?symbol={symbol}&frequency={frequency}"
         params = {}
 
@@ -162,13 +153,12 @@ class EETCDataClient:
     def get_indicator_data(
         self,
         name: str,
-        frequency: Optional[str] = None,
-        from_date: Optional[str] = None,
-        to_date: Optional[str] = None,
+        frequency: str | None = None,
+        from_date: str | None = None,
+        to_date: str | None = None,
         as_json: bool = False,
-    ) -> Union[pd.DataFrame, List[Dict]]:
-        """
-        Get historical macroeconomic indicator data from EETC Data Hub.
+    ) -> pd.DataFrame | list[dict]:
+        """Get historical macroeconomic indicator data from EETC Data Hub.
 
         :param name: Name of the macroeconomic indicator (e.g., "GDP",
             "CPI").
@@ -182,7 +172,6 @@ class EETCDataClient:
             or list of dicts (if as_json=True).
         :raises requests.HTTPError: If the API request fails.
         """
-
         url = f"{self.base_url}/indicators/?name={name}"
         params = {}
 
@@ -213,16 +202,14 @@ class EETCDataClient:
 
         return df
 
-    def get_indicators(self) -> Dict[str, List[str]]:
-        """
-        Get list of supported macroeconomic indicators grouped by
+    def get_indicators(self) -> dict[str, list[str]]:
+        """Get list of supported macroeconomic indicators grouped by
         frequency.
 
         :return: Dictionary mapping frequency types to lists of
             indicator names.
         :raises requests.HTTPError: If the API request fails.
         """
-
         url = f"{self.base_url}/indicators/names/"
 
         # send the HTTP request to EETC Data Hub
@@ -233,9 +220,8 @@ class EETCDataClient:
 
         return response_data
 
-    def get_companies(self, index: Optional[str] = None) -> Dict[str, Any]:
-        """
-        Get list of supported companies from EETC Data Hub.
+    def get_companies(self, index: str | None = None) -> dict[str, Any]:
+        """Get list of supported companies from EETC Data Hub.
 
         :param index: Optional index name to filter companies (e.g.,
             "SP500", "NASDAQ100").
@@ -243,7 +229,6 @@ class EETCDataClient:
             Hub database.
         :raises requests.HTTPError: If the API request fails.
         """
-
         url = f"{self.base_url}/companies/"
         params = {}
 
@@ -261,21 +246,20 @@ class EETCDataClient:
 
     def get_orders(
         self,
-        order_id: Optional[str] = None,
-        asset_type: Optional[str] = None,
-        action: Optional[str] = None,
-        symbol: Optional[str] = None,
-        strike: Optional[float] = None,
-        right: Optional[str] = None,
-        currency: Optional[str] = None,
-        exchange: Optional[str] = None,
-        strategy: Optional[str] = None,
-        broker: Optional[str] = None,
-        position_id: Optional[str] = None,
+        order_id: str | None = None,
+        asset_type: str | None = None,
+        action: str | None = None,
+        symbol: str | None = None,
+        strike: float | None = None,
+        right: str | None = None,
+        currency: str | None = None,
+        exchange: str | None = None,
+        strategy: str | None = None,
+        broker: str | None = None,
+        position_id: str | None = None,
         as_json: bool = False,
-    ) -> Union[pd.DataFrame, List[Dict]]:
-        """
-        Retrieve order records from the EETC Data Hub via the
+    ) -> pd.DataFrame | list[dict]:
+        """Retrieve order records from the EETC Data Hub via the
         `/orders` API.
 
         All parameters are optional filters that can be combined to
@@ -302,7 +286,6 @@ class EETCDataClient:
             dicts (if as_json=True).
         :raises requests.HTTPError: If the API request fails.
         """
-
         url = f"{self.base_url}/orders/"
         params = {
             "order_id": order_id,
@@ -325,9 +308,8 @@ class EETCDataClient:
 
         return data if as_json else pd.json_normalize(data)
 
-    def save_orders(self, orders: List[Dict[str, Any]]) -> None:
-        """
-        Save one or multiple orders to the EETC Data Hub.
+    def save_orders(self, orders: list[dict[str, Any]]) -> None:
+        """Save one or multiple orders to the EETC Data Hub.
 
         :param orders: List of order dictionaries. Each order should
             contain:
@@ -366,7 +348,6 @@ class EETCDataClient:
         :raises requests.HTTPError: If the API request fails
             (non-200/201 status).
         """
-
         url = f"{self.base_url}/orders/"
 
         response = requests.post(
@@ -383,12 +364,11 @@ class EETCDataClient:
 
     def get_roguetrader_signals(
         self,
-        date: Optional[str] = None,
-        symbol: Optional[str] = None,
+        date: str | None = None,
+        symbol: str | None = None,
         as_json: bool = False,
-    ) -> Union[pd.DataFrame, List[Dict]]:
-        """
-        Retrieve RogueTrader signals from the EETC Data Hub via the
+    ) -> pd.DataFrame | list[dict]:
+        """Retrieve RogueTrader signals from the EETC Data Hub via the
         `/roguetrader-signals` API.
 
         This endpoint returns eetc-roguetrader generated signals data
@@ -403,7 +383,6 @@ class EETCDataClient:
             or list of dicts (if as_json=True).
         :raises requests.HTTPError: If the API request fails.
         """
-
         url = f"{self.base_url}/roguetrader-signals/"
         params = {
             "date": date,
@@ -416,9 +395,8 @@ class EETCDataClient:
 
         return data if as_json else pd.json_normalize(data)
 
-    def save_roguetrader_signals(self, signals: List[Dict[str, Any]]) -> None:
-        """
-        Save one or multiple eetc-roguetrader signals to the EETC Data
+    def save_roguetrader_signals(self, signals: list[dict[str, Any]]) -> None:
+        """Save one or multiple eetc-roguetrader signals to the EETC Data
         Hub.
 
         :param signals: List of signal dictionaries. Each signal should
@@ -467,7 +445,6 @@ class EETCDataClient:
         :raises requests.HTTPError: If the API request fails
             (non-200/201 status).
         """
-
         url = f"{self.base_url}/roguetrader-signals/"
 
         response = requests.post(
@@ -482,9 +459,8 @@ class EETCDataClient:
         if response.status_code not in [200, 201]:
             response.raise_for_status()
 
-    def save_realtime_bars(self, bars: List[Dict[str, Any]]) -> None:
-        """
-        Save one or multiple real-time bars to the EETC Data Hub.
+    def save_realtime_bars(self, bars: list[dict[str, Any]]) -> None:
+        """Save one or multiple real-time bars to the EETC Data Hub.
 
         The bars are stored as they are sent: the hub neither fills an
         interval that has no bar nor removes a bar it was sent twice.
@@ -502,7 +478,6 @@ class EETCDataClient:
         :raises requests.HTTPError: If the API request fails
             (non-200/201 status).
         """
-
         url = f"{self.base_url}/realtime-bars/"
 
         response = requests.post(
@@ -517,9 +492,8 @@ class EETCDataClient:
         if response.status_code not in [200, 201]:
             response.raise_for_status()
 
-    def save_touch_events(self, events: List[Dict[str, Any]]) -> None:
-        """
-        Save one or multiple RogueTrader touch events to the EETC Data
+    def save_touch_events(self, events: list[dict[str, Any]]) -> None:
+        """Save one or multiple RogueTrader touch events to the EETC Data
         Hub.
 
         A touch event is one interaction of the underlying with a band
@@ -542,7 +516,6 @@ class EETCDataClient:
         :raises requests.HTTPError: If the API request fails
             (non-200/201 status).
         """
-
         url = f"{self.base_url}/touch-events/"
 
         response = requests.post(
@@ -557,9 +530,8 @@ class EETCDataClient:
         if response.status_code not in [200, 201]:
             response.raise_for_status()
 
-    def save_gex_snapshots(self, snapshots: List[Dict[str, Any]]) -> None:
-        """
-        Save one or multiple RogueTrader GEX snapshots to the EETC Data
+    def save_gex_snapshots(self, snapshots: list[dict[str, Any]]) -> None:
+        """Save one or multiple RogueTrader GEX snapshots to the EETC Data
         Hub.
 
         A snapshot is the dealer gamma exposure of the streamed option
@@ -578,7 +550,6 @@ class EETCDataClient:
         :raises requests.HTTPError: If the API request fails
             (non-200/201 status).
         """
-
         url = f"{self.base_url}/gex-snapshots/"
 
         response = requests.post(

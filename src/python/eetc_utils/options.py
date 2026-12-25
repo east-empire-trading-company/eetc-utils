@@ -1,16 +1,13 @@
 import math
-from typing import List
 
 
-def find_strikes_in_range(range_length_perc: float, price: float) -> List[int]:
-    """
-    Calculate the range of strike prices implied by a given percentage move.
+def find_strikes_in_range(range_length_perc: float, price: float) -> list[int]:
+    """Calculate the range of strike prices implied by a given percentage move.
 
     :param range_length_perc: The range as a percentage.
     :param price: The current price.
     :return: A list of strike prices within the implied range.
     """
-
     lower_bound, upper_bound = (
         int(price - (range_length_perc * price)),
         int(price + (range_length_perc * price)),
@@ -27,8 +24,7 @@ def calculate_option_price_black_scholes(
     implied_vol: float,
     pv_dividend: float,
 ) -> float:
-    """
-    Calculate the Option Price using the Black & Scholes model.
+    """Calculate the Option Price using the Black & Scholes model.
 
     :param right: "C" or "P" to indicate whether it's a Call or Put Option.
     :param und_price: Underlying price.
@@ -39,7 +35,6 @@ def calculate_option_price_black_scholes(
     :param pv_dividend: Price dividend.
     :return: Option Price based on Black & Scholes model.
     """
-
     div_yield = pv_dividend / und_price
     # if no dividends, then forward price is just stock price
     f = und_price * math.exp((rate - div_yield) * tte)
@@ -60,44 +55,37 @@ def calculate_option_price_black_scholes(
 def calculate_underlying_iv_from_option_iv(
     option_implied_vol: float, t: float
 ) -> float:
-    """
-    Calculate Implied Vol of the underlying during the specified Time period.
+    """Calculate Implied Vol of the underlying during the specified Time period.
     Use this as a replacement for VIX, as VIX might be broken/manipulated.
 
     :param option_implied_vol: Implied Vol of an ATM Option.
     :param t: Time to expiration in years.
     :return: Implied Vol of the underlying during the specified Time period t.
     """
-
     return option_implied_vol * math.sqrt(t) * math.sqrt(2 / math.pi)
 
 
 def GEX(oi, gamma) -> float:
-    """
-    Calculate GEX for a specific Option contract.
+    """Calculate GEX for a specific Option contract.
 
     :param oi: Open Interest in Specific Strike.
     :param gamma: Gamma.
     :return: GEX in shares.
     """
-
     return gamma * oi * 100
 
 
 def PDF(x: float) -> float:
-    """
-    Standard Normal Probability Density function.
+    """Standard Normal Probability Density function.
 
     :param x: Input variable of the function.
     :return: Probability density of x.
     """
-
     return (math.exp(-0.5 * pow(x, 2))) / math.sqrt(2 * math.pi)
 
 
 def CND(x: float, sdx: float) -> float:
-    """
-    Using the Abramowitz & Stegun (1964) numerical approximation 26.2.17 with
+    """Using the Abramowitz & Stegun (1964) numerical approximation 26.2.17 with
     6 constant values, whose documented error bound is 7.5e-8. Account for
     negative values of x. Instead of using math.pow to calculate the t-values,
     we use multiplication to achieve ~20 times more efficiency.
@@ -106,7 +94,6 @@ def CND(x: float, sdx: float) -> float:
     :param sdx: Probability density of x.
     :return: Cumulative Normal Distribution of x.
     """
-
     P = 0.2316419
     b1 = 0.319381530
     b2 = -0.356563782
@@ -128,8 +115,7 @@ def CND(x: float, sdx: float) -> float:
 
 
 def D1(x: float, iv: float, t: float, f: float) -> float:
-    """
-    Calculate d1 of Black-Scholes.
+    """Calculate d1 of Black-Scholes.
 
     :param x: Option Strike Price.
     :param iv: Implied Volatility.
@@ -137,18 +123,15 @@ def D1(x: float, iv: float, t: float, f: float) -> float:
     :param f: Forward price of the underlying.
     :return: d1 of Black-Scholes.
     """
-
     return (math.log(f / x) + ((pow(iv, 2) * t) / 2)) / (pow(t, 0.5) * iv)
 
 
 def D2(d1: float, iv: float, t: float) -> float:
-    """
-    Calculate d2 of Black-Scholes.
+    """Calculate d2 of Black-Scholes.
 
     :param d1: d1 of Black-Scholes.
     :param iv: Implied Volatility.
     :param t: Time to expiration in years.
     :return: d2 of Black-Scholes.
     """
-
     return d1 - (iv * pow(t, 0.5))

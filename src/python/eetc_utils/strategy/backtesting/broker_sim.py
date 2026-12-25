@@ -1,6 +1,7 @@
-import pandas as pd
-from dataclasses import dataclass
 import uuid
+from dataclasses import dataclass
+
+import pandas as pd
 
 
 @dataclass
@@ -56,9 +57,7 @@ class BrokerSim:
         return trade
 
     def mark_to_market(self, bar, timestamp):
-        """
-        Compute current NAV = cash + sum(position * price)
-        """
+        """Compute current NAV = cash + sum(position * price)"""
         nav = self.cash
         for sym, qty in self.positions.items():
             nav += qty * float(bar["close"])

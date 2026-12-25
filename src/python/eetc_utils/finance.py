@@ -1,5 +1,4 @@
 import logging
-from typing import Optional
 
 import numpy as np
 import pandas as pd
@@ -9,8 +8,7 @@ logger = logging.getLogger(__name__)
 
 
 def garch_annualized_volatility(df: pd.DataFrame) -> float:
-    """
-    Calculate an annualized volatility forecast using the GARCH model.
+    """Calculate an annualized volatility forecast using the GARCH model.
 
     Uses GARCH(1,1) to model volatility clustering and forecast
     one-step-ahead variance, then annualizes the result assuming 252
@@ -20,7 +18,6 @@ def garch_annualized_volatility(df: pd.DataFrame) -> float:
     :return: Annualized volatility forecast as a decimal (e.g., 0.25
         for 25% volatility).
     """
-
     closes = df["close"]
     returns = 100 * closes.pct_change().dropna()
 
@@ -43,11 +40,10 @@ def calculate_optimal_leverage_kelly(
     df: pd.DataFrame,
     position_type: str = "LONG",
     regime_start_date: str = "2020-01-01",
-    fractional_kelly_multiplier: Optional[float] = 0.5,
+    fractional_kelly_multiplier: float | None = 0.5,
     use_garch: bool = True,
 ) -> float:
-    """
-    Calculate optimal leverage for a position using the Kelly Criterion.
+    """Calculate optimal leverage for a position using the Kelly Criterion.
 
     Uses historical data from the specified regime (default: post-2020) up to
     the position start date to calculate expected returns and variance, then
@@ -67,7 +63,6 @@ def calculate_optimal_leverage_kelly(
     :return: Optimal leverage ratio as a decimal (e.g., 2.0 for 2x
         leverage). Returns 0.0 if insufficient data or negative Kelly.
     """
-
     if df.empty:
         raise ValueError("df cannot be empty.")
     if fractional_kelly_multiplier is not None and fractional_kelly_multiplier <= 0:
@@ -153,8 +148,7 @@ def calculate_position_size_kelly(
     win_probability: float,
     profit_loss_ratio: float,
 ) -> float:
-    """
-    Use the Kelly Criterion to calculate the position size.
+    """Use the Kelly Criterion to calculate the position size.
 
     Applies the classic Kelly Criterion formula: f* = p - q/b where
     f* is the fraction of capital to bet, p is win probability, q is
@@ -167,7 +161,6 @@ def calculate_position_size_kelly(
         (e.g., 2.0 means wins are 2x larger than losses).
     :return: Optimal position size in the same units as capital.
     """
-
     p = win_probability  # win probability
     q = 1 - p  # loss probability
     b = profit_loss_ratio  # profit/loss ratio
@@ -178,8 +171,7 @@ def calculate_position_size_kelly(
 
 
 def compound_interest(amount: float, period: int, interest: float) -> float:
-    """
-    Calculate compound interest over a specified period.
+    """Calculate compound interest over a specified period.
 
     Iteratively applies compound interest formula: A = P(1 + r/100)^t
     where A is final amount, P is principal, r is interest rate, and
@@ -193,7 +185,6 @@ def compound_interest(amount: float, period: int, interest: float) -> float:
     :return: Final amount after compounding, rounded to 2 decimal
         places.
     """
-
     for x in range(0, period):
         amount = amount + amount * (interest / 100)
 
@@ -205,8 +196,7 @@ def performance_over_time(
     start_date: str,
     end_date: str,
 ) -> float:
-    """
-    Calculate the performance of an asset over a time period.
+    """Calculate the performance of an asset over a time period.
 
     Computes the percentage change from the first closing price to
     the last closing price in the specified date range.
@@ -218,14 +208,12 @@ def performance_over_time(
     :return: Performance as a percentage (e.g., 25.5 for 25.5%
         gain, -10.2 for 10.2% loss).
     """
-
     df = price_data[start_date:end_date]
     return (df["close"].iloc[-1] / df["close"].iloc[0]) * 100 - 100
 
 
-def beta_to_discount_rate(beta: Optional[float]) -> float:
-    """
-    Map a beta value to an appropriate discount rate for DCF analysis.
+def beta_to_discount_rate(beta: float | None) -> float:
+    """Map a beta value to an appropriate discount rate for DCF analysis.
 
     Converts stock beta (systematic risk measure) to a discount rate
     using predefined ranges. Higher beta indicates higher risk and
@@ -237,7 +225,6 @@ def beta_to_discount_rate(beta: Optional[float]) -> float:
     :return: Discount rate as a multiplier (e.g., 1.05 for 5% rate,
         1.09 for 9% rate).
     """
-
     discount_rate = 1.09  # default rate
 
     if beta is None:
@@ -268,11 +255,10 @@ def intrinsic_value_using_dcf(
     growth_years: int,
     shares: int,
     growth_rate: float,
-    beta: Optional[float] = None,  # optional
-    perpetual_growth_rate: Optional[float] = None,  # optional
+    beta: float | None = None,  # optional
+    perpetual_growth_rate: float | None = None,  # optional
 ) -> float:
-    """
-    Calculate intrinsic value per share using DCF valuation model.
+    """Calculate intrinsic value per share using DCF valuation model.
 
     Projects future cash flows with specified growth rate for n years,
     applies terminal value calculation with perpetual growth, and
@@ -293,7 +279,6 @@ def intrinsic_value_using_dcf(
         Defaults to None.
     :return: Intrinsic value per share (fair value estimate).
     """
-
     # use 9% as the default discount rate (for now, 11-12% is also an option)
     discount_rate = 1.09 if beta is None else beta_to_discount_rate(beta)
 
@@ -333,8 +318,7 @@ def intrinsic_value_using_dcf(
 
 
 def convert_daily_ohlc_data_to_weekly(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Convert daily OHLC price data to weekly timeframe.
+    """Convert daily OHLC price data to weekly timeframe.
 
     Resamples daily bars to weekly using: first open, max high,
     min low, last close, and sum of volume. The index is adjusted
@@ -345,7 +329,6 @@ def convert_daily_ohlc_data_to_weekly(df: pd.DataFrame) -> pd.DataFrame:
     :return: DataFrame with weekly OHLC data, indexed by week start
         date.
     """
-
     df["date"] = pd.to_datetime(df["date"], yearfirst=True)
     df = df.set_index("date")
     logic = {

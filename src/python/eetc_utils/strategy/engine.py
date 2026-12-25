@@ -1,5 +1,8 @@
-import os, json
+import json
+import os
+
 import pandas as pd
+
 from eetc_utils.clients.eetc_data import EETCDataClient
 from eetc_utils.strategy.backtesting.broker_sim import BrokerSim
 from eetc_utils.strategy.backtesting.metrics import compute_perf_stats

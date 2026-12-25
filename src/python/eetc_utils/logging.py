@@ -116,7 +116,6 @@ def configure_logging(
     Raises:
         ValueError: If `LOG_LEVEL` is not a known level.
     """
-
     handler = logging.StreamHandler(sys.stdout)
     if os.environ.get("LOG_FORMAT", "json") == "text":
         handler.setFormatter(_TextFormatter())
@@ -144,7 +143,6 @@ def extract_trace_id(headers: Mapping[str, str]) -> str:
             request headers or a message's attributes. Lookups use the names
             as written above, so a plain dict must use that casing.
     """
-
     parts = headers.get("traceparent", "").split("-")
     if len(parts) == 4 and _TRACE_ID_RE.fullmatch(parts[1]):
         return parts[1]

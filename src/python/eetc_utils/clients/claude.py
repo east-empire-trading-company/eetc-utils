@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 import anthropic
 from anthropic.types import Message
@@ -8,8 +8,7 @@ DEFAULT_MAX_TOKENS = 4096
 
 
 class ClaudeClient:
-    """
-    Simple client for sending prompts to the Claude API.
+    """Simple client for sending prompts to the Claude API.
 
     Wraps the official `anthropic` SDK for single- and multi-turn
     text completions. For advanced use cases not covered by
@@ -30,7 +29,7 @@ class ClaudeClient:
 
     def __init__(
         self,
-        api_key: Optional[str] = None,
+        api_key: str | None = None,
         model: str = DEFAULT_MODEL,
     ):
         self.client = anthropic.Anthropic(api_key=api_key)
@@ -39,14 +38,13 @@ class ClaudeClient:
     def send_message(
         self,
         prompt: str,
-        system: Optional[str] = None,
-        messages: Optional[List[Dict[str, str]]] = None,
-        model: Optional[str] = None,
+        system: str | None = None,
+        messages: list[dict[str, str]] | None = None,
+        model: str | None = None,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         as_text: bool = True,
-    ) -> Union[str, Message]:
-        """
-        Send a prompt to Claude and return its response.
+    ) -> str | Message:
+        """Send a prompt to Claude and return its response.
 
         Appends `prompt` as the final user turn after any prior
         `messages`, so the same method covers both single-turn
@@ -69,11 +67,10 @@ class ClaudeClient:
         :raises anthropic.APIError: If the Claude API request
             fails.
         """
-
         conversation = list(messages) if messages else []
         conversation.append({"role": "user", "content": prompt})
 
-        request_kwargs: Dict[str, Any] = {}
+        request_kwargs: dict[str, Any] = {}
         if system is not None:
             request_kwargs["system"] = system
 
@@ -90,11 +87,9 @@ class ClaudeClient:
         return response
 
     def _extract_text(self, message: Message) -> str:
-        """
-        Concatenate all text blocks from a Claude response.
+        """Concatenate all text blocks from a Claude response.
 
         :param message: Claude API response message.
         :return: Concatenated text content from the response.
         """
-
         return "".join(block.text for block in message.content if block.type == "text")

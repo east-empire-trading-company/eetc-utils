@@ -1,6 +1,7 @@
-import pytest
 from unittest.mock import Mock, patch
+
 import pandas as pd
+import pytest
 from requests import HTTPError
 
 from eetc_utils.clients.eetc_data import EETCDataClient

@@ -1,15 +1,16 @@
+from unittest.mock import Mock, patch
+
 import numpy as np
-import pytest
 import pandas as pd
-from unittest.mock import patch, Mock
+import pytest
 
 from eetc_utils.finance import (
-    compound_interest,
     beta_to_discount_rate,
-    intrinsic_value_using_dcf,
-    convert_daily_ohlc_data_to_weekly,
     calculate_optimal_leverage_kelly,
+    compound_interest,
+    convert_daily_ohlc_data_to_weekly,
     garch_annualized_volatility,
+    intrinsic_value_using_dcf,
     performance_over_time,
 )
 
