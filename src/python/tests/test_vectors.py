@@ -9,6 +9,9 @@ from eetc_utils.logging import JSONFormatter
 # Both sides evaluate the same formulas in IEEE 754 doubles, so anything beyond
 # rounding noise means the implementations have genuinely diverged.
 TOLERANCE = 1e-12
+# The GARCH fit is an iterative optimiser whose stopping point depends on the
+# platform's SciPy/BLAS build: Linux and macOS differ by ~1e-7 relative.
+GARCH_TOLERANCE = 1e-6
 
 
 def _assert_close(actual, expected, case):
@@ -150,7 +153,9 @@ def test_garch_annualized_volatility_matches_vectors(test_vectors):
     for case in cases:
         df = pd.DataFrame({"close": case["args"]["closes"]})
         actual = finance.garch_annualized_volatility(df)
-        assert actual == pytest.approx(case["expected"], rel=TOLERANCE), case["name"]
+        assert actual == pytest.approx(case["expected"], rel=GARCH_TOLERANCE), case[
+            "name"
+        ]
 
 
 def test_optimal_leverage_kelly_matches_vectors(test_vectors):
@@ -169,9 +174,8 @@ def test_optimal_leverage_kelly_matches_vectors(test_vectors):
             fractional_kelly_multiplier=args["fractional_kelly_multiplier"],
             use_garch=args["use_garch"],
         )
-        assert actual == pytest.approx(
-            case["expected"], rel=TOLERANCE, abs=TOLERANCE
-        ), args
+        rel = GARCH_TOLERANCE if args["use_garch"] else TOLERANCE
+        assert actual == pytest.approx(case["expected"], rel=rel, abs=TOLERANCE), args
 
 
 def test_performance_over_time_matches_vectors(test_vectors):
