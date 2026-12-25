@@ -350,13 +350,13 @@ src/eetc_utils/
 sudo apt-get install build-essential
 
 # Install Python dependencies
-make install_python_requirements
+make install-python-requirements
 ```
 
 ### Code Formatting
 
 ```bash
-make reformat_code  # Uses ruff format for consistent code style
+make reformat-python  # Uses ruff format for consistent code style
 ```
 
 ### Testing
@@ -415,12 +415,12 @@ To generate API tokens:
 
 3. Test on PyPI Test:
    ```bash
-   make publish_package_on_pypi_test
+   make publish-package-on-pypi-test
    ```
 
 4. Publish to production PyPI:
    ```bash
-   make publish_package_on_pypi
+   make publish-package-on-pypi
    ```
 
 The Makefile commands automatically read credentials from `.pypirc` and pass them to `uv publish` via the `UV_PUBLISH_TOKEN` environment variable.
@@ -472,9 +472,9 @@ let prices = blocking::EetcDataClient::new(api_key)
 Running the Rust test suite, from the repository root:
 
 ```bash
-make test_rust_code      # cargo test --manifest-path rust/Cargo.toml
-make lint_rust_code      # clippy, warnings denied
-make reformat_rust_code  # cargo fmt
+make test-rust      # cargo test --manifest-path rust/Cargo.toml
+make lint-rust      # clippy, warnings denied
+make reformat-rust  # cargo fmt
 ```
 
 ## Configuration

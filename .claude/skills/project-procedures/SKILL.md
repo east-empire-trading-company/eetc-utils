@@ -28,7 +28,7 @@ description: >
    non-200.
 6. Document the method under **API Clients** in `README.md` with a runnable
    example.
-7. Run `make reformat_code` and `uv run pytest`.
+7. Run `make reformat-python` and `uv run pytest`.
 
 ## Add an environment variable
 
@@ -51,15 +51,15 @@ description: >
 1. Make sure `uv run pytest` is green and the working tree is clean.
 2. Bump `version` in the `[project]` section of `pyproject.toml` (semver: patch
    for a fix, minor for a new public function or client method).
-3. Update `README.md` if the public API changed, and run `make reformat_code`.
+3. Update `README.md` if the public API changed, and run `make reformat-python`.
 4. Commit the bump as `chore: release <version>` (see
    `anorak:git-conventions`).
 5. Check that `.pypirc` exists in the repo root with `[testpypi]` and `[pypi]`
    token sections — the Makefile greps the token out of it. Do not read or
    print the file.
-6. Publish to TestPyPI first: `make publish_package_on_pypi_test`. It wipes
+6. Publish to TestPyPI first: `make publish-package-on-pypi-test`. It wipes
    `dist/`, runs `uv build` and uploads to the `testpypi` index.
 7. Install from TestPyPI into a throwaway environment and import the changed
    module to confirm the sdist is usable.
-8. Publish for real: `make publish_package_on_pypi`.
+8. Publish for real: `make publish-package-on-pypi`.
 9. Tag the release (`git tag v<version>`) and push the tag.

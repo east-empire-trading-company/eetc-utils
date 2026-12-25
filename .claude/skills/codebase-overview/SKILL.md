@@ -247,7 +247,7 @@ a fixed set of inputs into `testdata/vectors.json`. `tests/test_vectors.py` and
 on one side and not the other fails a test rather than drifting silently.
 
 After changing any ported formula: change both implementations, run
-`make generate_test_vectors`, and check the diff to `testdata/vectors.json` is
+`make generate-test-vectors`, and check the diff to `testdata/vectors.json` is
 only what was intended.
 
 Two things the vectors pin beyond the numbers: GARCH parity is asserted at 1e-3

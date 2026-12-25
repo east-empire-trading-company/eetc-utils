@@ -76,7 +76,7 @@ Small project — work and commit directly on `master`. Only branch or open a PR
 when the user explicitly asks.
 
 **10. NEVER publish to PyPI or read `.pypirc` on your own initiative**
-`make publish_package_on_pypi` and `make publish_package_on_pypi_test` are
+`make publish-package-on-pypi` and `make publish-package-on-pypi-test` are
 irreversible: a version number can never be reused. Run either only when the
 user asks for that exact step, and follow `project-procedures`. `.pypirc`
 holds the upload tokens and is never read or printed.
@@ -98,12 +98,12 @@ holds the upload tokens and is never read or printed.
 ## Project-Specific Commands
 
 ```bash
-uv sync                           # install deps (= make install_python_requirements)
+uv sync                           # install deps (= make install-python-requirements)
 uv run pytest                     # run all tests
 uv run pytest tests/test_finance.py          # run one test file
 uv run pytest tests/clients/test_eetc_data.py::test_name   # run one test
-make reformat_code                # ruff format over the repo
-make update_python_requirements   # uv lock --upgrade && uv sync
+make reformat-python              # ruff format over the repo
+make update-python-requirements   # uv lock --upgrade && uv sync
 uv run ruff check .                # lint (ruff.toml)
 uv run ruff format .              # format (replaces black)
 bash .claude/skills/codebase-overview/check-index.sh   # File Index is complete

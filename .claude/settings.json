@@ -38,11 +38,15 @@
       "Bash(uv lock *)",
       "Bash(uv run pytest)",
       "Bash(uv run pytest *)",
-      "Bash(uv run black)",
-      "Bash(uv run black *)",
-      "Bash(make install_python_requirements)",
-      "Bash(make update_python_requirements)",
-      "Bash(make reformat_code)"
+      "Bash(uv run ruff)",
+      "Bash(uv run ruff *)",
+      "Bash(uv run mypy)",
+      "Bash(uv run mypy *)",
+      "Bash(make install-python-requirements)",
+      "Bash(make update-python-requirements)",
+      "Bash(make reformat-python)",
+      "Bash(make lint-python)",
+      "Bash(make test-python)"
     ],
     "deny": [
       "Edit(./.env)",
