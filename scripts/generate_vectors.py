@@ -286,6 +286,102 @@ def _garch_vectors() -> dict[str, list[dict[str, Any]]]:
     return {"garch_annualized_volatility": cases}
 
 
+def _trading_days(start: str, count: int) -> list[str]:
+    """Return `count` consecutive weekday dates as ISO strings."""
+    days = pd.bdate_range(start=start, periods=count)
+
+    return [d.strftime("%Y-%m-%d") for d in days]
+
+
+def _frame_vectors() -> dict[str, list[dict[str, Any]]]:
+    """Return the test vectors for the DataFrame-shaped finance functions."""
+    weekly_dates = _trading_days("2024-01-01", 30)
+    weekly_closes = _price_series(5, 30, 0.0005, 0.010)
+    weekly_df = pd.DataFrame(
+        {
+            "date": weekly_dates,
+            "open": [round(c * 0.998, 6) for c in weekly_closes],
+            "high": [round(c * 1.012, 6) for c in weekly_closes],
+            "low": [round(c * 0.985, 6) for c in weekly_closes],
+            "close": weekly_closes,
+            "volume": [1_000_000.0 + 10_000 * i for i in range(30)],
+        }
+    )
+    weekly = finance.convert_daily_ohlc_data_to_weekly(weekly_df.copy())
+
+    performance_dates = _trading_days("2024-01-01", 60)
+    performance_closes = _price_series(13, 60, 0.0006, 0.009)
+    indexed = pd.DataFrame({"close": performance_closes})
+    indexed.index = pd.to_datetime(performance_dates)
+
+    kelly_dates = _trading_days("2019-06-03", 400)
+    kelly_closes = _price_series(31, 400, 0.0005, 0.011)
+    kelly_df = pd.DataFrame({"date": kelly_dates, "close": kelly_closes})
+
+    kelly_cases: list[dict[str, Any]] = []
+    for position_type in ["LONG", "SHORT"]:
+        for use_garch in [False, True]:
+            for multiplier in [0.5, None]:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    value = finance.calculate_optimal_leverage_kelly(
+                        kelly_df.copy(),
+                        position_type=position_type,
+                        regime_start_date="2020-01-01",
+                        fractional_kelly_multiplier=multiplier,
+                        use_garch=use_garch,
+                    )
+                kelly_cases.append(
+                    {
+                        "args": {
+                            "position_type": position_type,
+                            "regime_start_date": "2020-01-01",
+                            "fractional_kelly_multiplier": multiplier,
+                            "use_garch": use_garch,
+                        },
+                        "expected": float(value),
+                    }
+                )
+
+    return {
+        "daily_ohlc_to_weekly": [
+            {
+                "args": {"bars": weekly_df.to_dict(orient="list")},
+                "expected": {
+                    "date": [d.strftime("%Y-%m-%d") for d in weekly.index],
+                    "open": [float(v) for v in weekly["open"]],
+                    "high": [float(v) for v in weekly["high"]],
+                    "low": [float(v) for v in weekly["low"]],
+                    "close": [float(v) for v in weekly["close"]],
+                    "volume": [float(v) for v in weekly["volume"]],
+                },
+            }
+        ],
+        "performance_over_time": [
+            {
+                "args": {
+                    "dates": performance_dates,
+                    "closes": performance_closes,
+                    "start_date": start,
+                    "end_date": end,
+                },
+                "expected": float(finance.performance_over_time(indexed, start, end)),
+            }
+            for start, end in [
+                ("2024-01-01", "2024-03-22"),
+                ("2024-01-15", "2024-02-15"),
+                ("2024-02-01", "2024-02-01"),
+            ]
+        ],
+        "optimal_leverage_kelly": [
+            {
+                "args": {"dates": kelly_dates, "closes": kelly_closes, **c["args"]},
+                "expected": c["expected"],
+            }
+            for c in kelly_cases
+        ],
+    }
+
+
 def main() -> None:
     """Write testdata/vectors.json."""
     vectors: dict[str, Any] = {
@@ -297,6 +393,7 @@ def main() -> None:
         **_options_vectors(),
         **_finance_vectors(),
         **_garch_vectors(),
+        **_frame_vectors(),
     }
 
     VECTORS_PATH.parent.mkdir(exist_ok=True)

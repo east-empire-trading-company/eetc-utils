@@ -18,6 +18,10 @@ pub enum Error {
     /// This is the counterpart of the Python library's `ValueError`.
     #[error("invalid input: {0}")]
     InvalidInput(String),
+
+    /// A DataFrame operation failed, such as a missing or mistyped column.
+    #[error("dataframe error: {0}")]
+    Frame(String),
 }
 
 /// A `Result` whose error type is this crate's [`Error`].
@@ -39,3 +43,9 @@ pub enum Error {
 /// # Ok::<(), Error>(())
 /// ```
 pub type Result<T> = std::result::Result<T, Error>;
+
+impl From<polars::prelude::PolarsError> for Error {
+    fn from(error: polars::prelude::PolarsError) -> Self {
+        Self::Frame(error.to_string())
+    }
+}

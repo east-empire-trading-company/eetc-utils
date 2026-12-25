@@ -64,3 +64,32 @@ pub fn expected(case: &Value) -> f64 {
         .as_f64()
         .unwrap_or_else(|| panic!("case has no f64 expected value: {case}"))
 }
+
+/// Returns the named argument of `case` as a list of `f64`.
+pub fn float_list(case: &Value, name: &str) -> Vec<f64> {
+    case["args"][name]
+        .as_array()
+        .unwrap_or_else(|| panic!("case has no array argument {name}: {case}"))
+        .iter()
+        .map(|v| v.as_f64().expect("numbers"))
+        .collect()
+}
+
+/// Returns the named argument of `case` as days since the Unix epoch.
+pub fn epoch_days(case: &Value, name: &str) -> Vec<i32> {
+    case["args"][name]
+        .as_array()
+        .unwrap_or_else(|| panic!("case has no array argument {name}: {case}"))
+        .iter()
+        .map(|v| parse_epoch_day(v.as_str().expect("ISO date strings")))
+        .collect()
+}
+
+/// Parses an ISO date into days since the Unix epoch.
+pub fn parse_epoch_day(text: &str) -> i32 {
+    let date = chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d")
+        .unwrap_or_else(|e| panic!("{text} is not an ISO date: {e}"));
+    let epoch = chrono::NaiveDate::from_ymd_opt(1970, 1, 1).expect("a real date");
+
+    (date - epoch).num_days() as i32
+}

@@ -21,11 +21,15 @@ name = "eetc_utils"
 path = "src/lib.rs"
 
 [dependencies]
+chrono = "0.4.46"
+polars = { version = "0.55.2", default-features = false, features = ["dtype-date", "temporal", "csv", "json", "fmt"] }
 slsqp = "1.0.2"
 thiserror = "2.0.24"
+tracing = "0.1"
 
 [dev-dependencies]
 approx = "0.7.2"
+chrono = "0.4.46"
 serde_json = "1.0.157"
 
 [lints.clippy]

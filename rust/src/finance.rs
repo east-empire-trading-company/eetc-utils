@@ -10,6 +10,7 @@
 //! ```
 
 use crate::error::{Error, Result};
+use crate::frames;
 use crate::garch;
 
 /// Trading days per year, used to annualise daily figures.
@@ -244,4 +245,364 @@ fn percentage_returns(closes: &[f64]) -> Result<Vec<f64>> {
         .windows(2)
         .map(|pair| 100.0 * (pair[1] / pair[0] - 1.0))
         .collect())
+}
+
+/// Whether a position is long or short.
+///
+/// # Examples
+///
+/// ```
+/// use eetc_utils::finance::PositionType;
+///
+/// assert_eq!(PositionType::Long.as_str(), "LONG");
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum PositionType {
+    /// A long position; returns are taken as they are.
+    #[default]
+    Long,
+    /// A short position; returns are inverted.
+    Short,
+}
+
+impl PositionType {
+    /// Returns the name the EETC Data Hub uses for this position type.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use eetc_utils::finance::PositionType;
+    ///
+    /// assert_eq!(PositionType::Short.as_str(), "SHORT");
+    /// ```
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Long => "LONG",
+            Self::Short => "SHORT",
+        }
+    }
+}
+
+/// The settings for [`optimal_leverage_kelly`].
+///
+/// # Examples
+///
+/// ```
+/// use chrono::NaiveDate;
+/// use eetc_utils::finance::{KellyConfig, PositionType};
+///
+/// let config = KellyConfig {
+///     position_type: PositionType::Long,
+///     regime_start_date: NaiveDate::from_ymd_opt(2020, 1, 1).expect("a real date"),
+///     fractional_kelly_multiplier: Some(0.5),
+///     use_garch: true,
+/// };
+/// assert_eq!(config.position_type, PositionType::Long);
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct KellyConfig {
+    /// Whether the position is long or short.
+    pub position_type: PositionType,
+    /// Start of the historical regime to analyse.
+    pub regime_start_date: chrono::NaiveDate,
+    /// Multiplier for fractional Kelly, e.g. `Some(0.5)` for half-Kelly.
+    /// `None` applies full Kelly.
+    pub fractional_kelly_multiplier: Option<f64>,
+    /// Whether to forecast variance with GARCH(1,1) rather than use the
+    /// historical sample variance.
+    pub use_garch: bool,
+}
+
+/// Observations required before a leverage is calculated, with and without
+/// GARCH.
+const MIN_OBSERVATIONS_GARCH: usize = 100;
+const MIN_OBSERVATIONS_HISTORICAL: usize = 30;
+
+/// Calculates optimal leverage for a position using the Kelly Criterion.
+///
+/// Uses history from `regime_start_date` up to (but not including) the last
+/// date in `df` to estimate expected return and variance, then applies
+/// `f* = mu / sigma^2`.
+///
+/// `df` needs a `date` column of dtype `Date` and a `close` column. Returns
+/// `0.0` when there is too little data, when the variance is zero or not
+/// finite, or when Kelly comes out negative, each of which is logged at warn
+/// level, matching the Python implementation.
+///
+/// # Errors
+///
+/// Returns [`Error::InvalidInput`] if `df` is empty, the multiplier is not
+/// positive, or a required column is missing or has nulls.
+///
+/// # Examples
+///
+/// ```
+/// use chrono::NaiveDate;
+/// use eetc_utils::finance::{KellyConfig, PositionType, optimal_leverage_kelly};
+/// use polars::prelude::*;
+///
+/// let dates: Vec<i32> = (0..200).map(|i| 18_262 + i).collect();
+/// let closes: Vec<f64> = (0..200).map(|i| 100.0 + f64::from(i) * 0.1).collect();
+/// let df = DataFrame::new_infer_height(vec![
+///     Series::new("date".into(), dates).cast(&DataType::Date)?.into(),
+///     Series::new("close".into(), closes).into(),
+/// ])?;
+///
+/// let leverage = optimal_leverage_kelly(&df, &KellyConfig {
+///     position_type: PositionType::Long,
+///     regime_start_date: NaiveDate::from_ymd_opt(2020, 1, 1).expect("a real date"),
+///     fractional_kelly_multiplier: Some(0.5),
+///     use_garch: false,
+/// })?;
+/// assert!(leverage >= 0.0);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn optimal_leverage_kelly(
+    df: &polars::prelude::DataFrame,
+    config: &KellyConfig,
+) -> Result<f64> {
+    if df.height() == 0 {
+        return Err(Error::InvalidInput("df cannot be empty.".to_owned()));
+    }
+    if let Some(multiplier) = config.fractional_kelly_multiplier
+        && multiplier <= 0.0
+    {
+        return Err(Error::InvalidInput(
+            "fractional_kelly_multiplier cannot be negative or zero.".to_owned(),
+        ));
+    }
+
+    let dates = frames::date_column(df, "date")?;
+    let closes = frames::float_column(df, "close")?;
+    let regime_start = frames::to_epoch_day(config.regime_start_date);
+    let last_date = dates.iter().copied().max().unwrap_or(regime_start);
+
+    // The window is the regime up to, but not including, the latest date.
+    let mut window: Vec<f64> = frames::order_by_date(&dates)
+        .into_iter()
+        .filter(|index| regime_start <= dates[*index] && dates[*index] < last_date)
+        .map(|index| closes[index])
+        .collect();
+
+    let minimum = if config.use_garch {
+        MIN_OBSERVATIONS_GARCH
+    } else {
+        MIN_OBSERVATIONS_HISTORICAL
+    };
+    if window.len() < minimum {
+        tracing::warn!(
+            observations = window.len(),
+            min_observations = minimum,
+            "Not enough observations for Kelly."
+        );
+        return Ok(0.0);
+    }
+
+    // Daily log returns, inverted for a short, with the leading NaN dropped.
+    let mut log_returns: Vec<f64> = window
+        .windows(2)
+        .map(|pair| (pair[1] / pair[0]).ln())
+        .collect();
+    if config.position_type == PositionType::Short {
+        for value in &mut log_returns {
+            *value = -*value;
+        }
+    }
+
+    let daily_mean_return = log_returns.iter().sum::<f64>() / log_returns.len() as f64;
+    let annualized_return = daily_mean_return * TRADING_DAYS_PER_YEAR;
+
+    let annualized_variance = if config.use_garch {
+        // Python drops the row whose log return is NaN before forecasting, so
+        // the GARCH fit never sees the first close of the window.
+        window.remove(0);
+        garch_annualized_volatility(&window)?.powi(2)
+    } else {
+        sample_variance(&log_returns) * TRADING_DAYS_PER_YEAR
+    };
+
+    if annualized_variance == 0.0 || !annualized_variance.is_finite() {
+        tracing::warn!(
+            annualized_variance,
+            "Zero or invalid variance, cannot calculate Kelly."
+        );
+        return Ok(0.0);
+    }
+
+    let optimal_leverage = annualized_return / annualized_variance;
+    if optimal_leverage < 0.0 {
+        tracing::warn!(
+            optimal_leverage,
+            "Negative Kelly, expected return is negative."
+        );
+        return Ok(0.0);
+    }
+
+    Ok(optimal_leverage * config.fractional_kelly_multiplier.unwrap_or(1.0))
+}
+
+/// Sample variance, dividing by `n - 1` as pandas' `var` does.
+fn sample_variance(values: &[f64]) -> f64 {
+    if values.len() < 2 {
+        return f64::NAN;
+    }
+
+    let mean = values.iter().sum::<f64>() / values.len() as f64;
+
+    values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (values.len() - 1) as f64
+}
+
+/// Calculates the performance of an asset over a time period, as a percentage.
+///
+/// Takes the percentage change from the first to the last close in the
+/// inclusive date range. `df` needs a `date` column of dtype `Date` and a
+/// `close` column.
+///
+/// # Errors
+///
+/// Returns [`Error::InvalidInput`] if no row falls in the range, or a required
+/// column is missing or has nulls.
+///
+/// # Examples
+///
+/// ```
+/// use chrono::NaiveDate;
+/// use eetc_utils::finance::performance_over_time;
+/// use polars::prelude::*;
+///
+/// let df = DataFrame::new_infer_height(vec![
+///     Series::new("date".into(), vec![19_723, 19_724, 19_725])
+///         .cast(&DataType::Date)?
+///         .into(),
+///     Series::new("close".into(), vec![100.0, 110.0, 125.0]).into(),
+/// ])?;
+///
+/// let performance = performance_over_time(
+///     &df,
+///     NaiveDate::from_ymd_opt(2024, 1, 1).expect("a real date"),
+///     NaiveDate::from_ymd_opt(2024, 1, 3).expect("a real date"),
+/// )?;
+/// assert!((performance - 25.0).abs() < 1e-9);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn performance_over_time(
+    df: &polars::prelude::DataFrame,
+    start_date: chrono::NaiveDate,
+    end_date: chrono::NaiveDate,
+) -> Result<f64> {
+    let dates = frames::date_column(df, "date")?;
+    let closes = frames::float_column(df, "close")?;
+    let (start, end) = (
+        frames::to_epoch_day(start_date),
+        frames::to_epoch_day(end_date),
+    );
+
+    let in_range: Vec<f64> = frames::order_by_date(&dates)
+        .into_iter()
+        .filter(|index| start <= dates[*index] && dates[*index] <= end)
+        .map(|index| closes[index])
+        .collect();
+
+    let (Some(first), Some(last)) = (in_range.first(), in_range.last()) else {
+        return Err(Error::InvalidInput(format!(
+            "no rows between {start_date} and {end_date}"
+        )));
+    };
+
+    Ok((last / first) * 100.0 - 100.0)
+}
+
+/// Converts daily OHLC price data to a weekly timeframe.
+///
+/// Resamples daily bars into Monday-to-Sunday weeks, taking the first open, the
+/// highest high, the lowest low, the last close and the summed volume. Each row
+/// is dated by the Monday that starts its week. `df` needs a `date` column of
+/// dtype `Date` plus `open`, `high`, `low`, `close` and `volume`.
+///
+/// Unlike the Python implementation this does not emit a row for a week with no
+/// bars: pandas' `resample` inserts one filled with nulls, which is an artefact
+/// of resampling rather than something a caller wants in OHLC data.
+///
+/// # Errors
+///
+/// Returns [`Error::InvalidInput`] if a required column is missing or has
+/// nulls.
+///
+/// # Examples
+///
+/// ```
+/// use eetc_utils::finance::daily_ohlc_to_weekly;
+/// use polars::prelude::*;
+///
+/// // 2024-01-01 is a Monday; these five days are one week.
+/// let df = DataFrame::new_infer_height(vec![
+///     Series::new("date".into(), vec![19_723, 19_724, 19_725, 19_726, 19_727])
+///         .cast(&DataType::Date)?
+///         .into(),
+///     Series::new("open".into(), vec![100.0, 102.0, 101.0, 103.0, 105.0]).into(),
+///     Series::new("high".into(), vec![103.0, 104.0, 103.0, 106.0, 108.0]).into(),
+///     Series::new("low".into(), vec![99.0, 101.0, 100.0, 102.0, 104.0]).into(),
+///     Series::new("close".into(), vec![102.0, 101.0, 103.0, 105.0, 104.0]).into(),
+///     Series::new("volume".into(), vec![1.0, 2.0, 3.0, 4.0, 5.0]).into(),
+/// ])?;
+///
+/// let weekly = daily_ohlc_to_weekly(&df)?;
+/// assert_eq!(weekly.height(), 1);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn daily_ohlc_to_weekly(df: &polars::prelude::DataFrame) -> Result<polars::prelude::DataFrame> {
+    use polars::prelude::*;
+
+    let dates = frames::date_column(df, "date")?;
+    let opens = frames::float_column(df, "open")?;
+    let highs = frames::float_column(df, "high")?;
+    let lows = frames::float_column(df, "low")?;
+    let closes = frames::float_column(df, "close")?;
+    let volumes = frames::float_column(df, "volume")?;
+
+    let mut weeks: Vec<i32> = Vec::new();
+    let mut week_open: Vec<f64> = Vec::new();
+    let mut week_high: Vec<f64> = Vec::new();
+    let mut week_low: Vec<f64> = Vec::new();
+    let mut week_close: Vec<f64> = Vec::new();
+    let mut week_volume: Vec<f64> = Vec::new();
+
+    // Rows are visited in date order, so the first and last of a run are the
+    // week's open and close.
+    for index in frames::order_by_date(&dates) {
+        let monday = frames::week_start(dates[index]);
+
+        if weeks.last() == Some(&monday) {
+            if let (Some(high), Some(low), Some(close), Some(volume)) = (
+                week_high.last_mut(),
+                week_low.last_mut(),
+                week_close.last_mut(),
+                week_volume.last_mut(),
+            ) {
+                *high = high.max(highs[index]);
+                *low = low.min(lows[index]);
+                *close = closes[index];
+                *volume += volumes[index];
+            }
+            continue;
+        }
+
+        weeks.push(monday);
+        week_open.push(opens[index]);
+        week_high.push(highs[index]);
+        week_low.push(lows[index]);
+        week_close.push(closes[index]);
+        week_volume.push(volumes[index]);
+    }
+
+    Ok(DataFrame::new_infer_height(vec![
+        Series::new("date".into(), weeks)
+            .cast(&DataType::Date)?
+            .into(),
+        Series::new("open".into(), week_open).into(),
+        Series::new("high".into(), week_high).into(),
+        Series::new("low".into(), week_low).into(),
+        Series::new("close".into(), week_close).into(),
+        Series::new("volume".into(), week_volume).into(),
+    ])?)
 }

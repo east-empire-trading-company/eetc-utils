@@ -6,15 +6,17 @@
 
 mod common;
 
-use common::{arg, assert_close, cases, expected};
+use common::{arg, assert_close, cases, epoch_days, expected, float_list, parse_epoch_day};
 use eetc_utils::finance::{
-    DcfInputs, beta_to_discount_rate, compound_interest, garch_annualized_volatility,
-    intrinsic_value_using_dcf, position_size_kelly,
+    DcfInputs, KellyConfig, PositionType, beta_to_discount_rate, compound_interest,
+    daily_ohlc_to_weekly, garch_annualized_volatility, intrinsic_value_using_dcf,
+    optimal_leverage_kelly, performance_over_time, position_size_kelly,
 };
 use eetc_utils::options::{
     BlackScholesInputs, OptionRight, black_scholes_price, cumulative_normal, d1, d2,
     find_strikes_in_range, gex, normal_pdf, underlying_iv_from_option_iv,
 };
+use polars::prelude::*;
 
 #[test]
 fn black_scholes_price_matches_python() {
@@ -220,4 +222,155 @@ fn garch_annualized_volatility_rejects_too_few_closes() {
         matches!(result, Err(eetc_utils::Error::InvalidInput(_))),
         "three closes cannot identify a GARCH process, got {result:?}"
     );
+}
+
+#[test]
+fn performance_over_time_matches_python() {
+    for case in cases("performance_over_time") {
+        let df = DataFrame::new_infer_height(vec![
+            Series::new("date".into(), epoch_days(case, "dates"))
+                .cast(&DataType::Date)
+                .expect("dates cast")
+                .into(),
+            Series::new("close".into(), float_list(case, "closes")).into(),
+        ])
+        .expect("frame builds");
+        let start = parse_date(case, "start_date");
+        let end = parse_date(case, "end_date");
+
+        let actual = performance_over_time(&df, start, end).expect("the range has rows");
+
+        assert_close(actual, expected(case), case);
+    }
+}
+
+#[test]
+fn daily_ohlc_to_weekly_matches_python() {
+    for case in cases("daily_ohlc_to_weekly") {
+        let bars = &case["args"]["bars"];
+        let column = |name: &str| -> Vec<f64> {
+            bars[name]
+                .as_array()
+                .expect("a column")
+                .iter()
+                .map(|v| v.as_f64().expect("numbers"))
+                .collect()
+        };
+        let dates: Vec<i32> = bars["date"]
+            .as_array()
+            .expect("dates")
+            .iter()
+            .map(|v| parse_epoch_day(v.as_str().expect("ISO dates")))
+            .collect();
+
+        let df = DataFrame::new_infer_height(vec![
+            Series::new("date".into(), dates)
+                .cast(&DataType::Date)
+                .expect("dates cast")
+                .into(),
+            Series::new("open".into(), column("open")).into(),
+            Series::new("high".into(), column("high")).into(),
+            Series::new("low".into(), column("low")).into(),
+            Series::new("close".into(), column("close")).into(),
+            Series::new("volume".into(), column("volume")).into(),
+        ])
+        .expect("frame builds");
+
+        let weekly = daily_ohlc_to_weekly(&df).expect("conversion succeeds");
+
+        let want = &case["expected"];
+        let want_dates: Vec<i32> = want["date"]
+            .as_array()
+            .expect("dates")
+            .iter()
+            .map(|v| parse_epoch_day(v.as_str().expect("ISO dates")))
+            .collect();
+        let got_dates: Vec<i32> = weekly
+            .column("date")
+            .expect("date column")
+            .date()
+            .expect("date dtype")
+            .phys
+            .iter()
+            .map(|v| v.expect("no null dates"))
+            .collect();
+
+        assert_eq!(got_dates, want_dates, "week start dates");
+
+        for name in ["open", "high", "low", "close", "volume"] {
+            let got: Vec<f64> = weekly
+                .column(name)
+                .expect("column")
+                .f64()
+                .expect("f64 dtype")
+                .iter()
+                .map(|v| v.expect("no nulls"))
+                .collect();
+            let want_values: Vec<f64> = want[name]
+                .as_array()
+                .expect("a column")
+                .iter()
+                .map(|v| v.as_f64().expect("numbers"))
+                .collect();
+
+            assert_eq!(got.len(), want_values.len(), "{name} length");
+            for (index, (got_value, want_value)) in got.iter().zip(&want_values).enumerate() {
+                assert!(
+                    (got_value - want_value).abs() <= 1e-9 * want_value.abs().max(1.0),
+                    "{name}[{index}]: got {got_value}, expected {want_value}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn optimal_leverage_kelly_matches_python() {
+    for case in cases("optimal_leverage_kelly") {
+        let df = DataFrame::new_infer_height(vec![
+            Series::new("date".into(), epoch_days(case, "dates"))
+                .cast(&DataType::Date)
+                .expect("dates cast")
+                .into(),
+            Series::new("close".into(), float_list(case, "closes")).into(),
+        ])
+        .expect("frame builds");
+
+        let config = KellyConfig {
+            position_type: match case["args"]["position_type"].as_str() {
+                Some("LONG") => PositionType::Long,
+                Some("SHORT") => PositionType::Short,
+                other => panic!("unexpected position type {other:?}"),
+            },
+            regime_start_date: parse_date(case, "regime_start_date"),
+            fractional_kelly_multiplier: case["args"]["fractional_kelly_multiplier"].as_f64(),
+            use_garch: case["args"]["use_garch"]
+                .as_bool()
+                .expect("use_garch is a bool"),
+        };
+
+        let actual = optimal_leverage_kelly(&df, &config).expect("the series is long enough");
+        let want = expected(case);
+        let relative = if want == 0.0 {
+            actual.abs()
+        } else {
+            ((actual - want) / want).abs()
+        };
+
+        assert!(
+            relative <= GARCH_TOLERANCE,
+            "{:?} use_garch={}: got {actual}, expected {want} (relative {relative:e})",
+            config.position_type,
+            config.use_garch
+        );
+    }
+}
+
+/// Parses a named ISO-date argument of `case`.
+fn parse_date(case: &serde_json::Value, name: &str) -> chrono::NaiveDate {
+    let text = case["args"][name]
+        .as_str()
+        .unwrap_or_else(|| panic!("case has no date argument {name}: {case}"));
+
+    chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").expect("an ISO date")
 }

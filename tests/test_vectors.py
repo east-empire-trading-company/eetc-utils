@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 
 from src.eetc_utils import finance, options
@@ -135,3 +136,71 @@ def test_intrinsic_value_using_dcf_matches_vectors(test_vectors):
     for case in cases:
         actual = finance.intrinsic_value_using_dcf(**case["args"])
         _assert_close(actual, case["expected"], case)
+
+
+def test_garch_annualized_volatility_matches_vectors(test_vectors):
+    # given
+    cases = test_vectors["garch_annualized_volatility"]
+
+    # when / then
+    assert len(cases) == 5
+    for case in cases:
+        df = pd.DataFrame({"close": case["args"]["closes"]})
+        actual = finance.garch_annualized_volatility(df)
+        assert actual == pytest.approx(case["expected"], rel=TOLERANCE), case["name"]
+
+
+def test_optimal_leverage_kelly_matches_vectors(test_vectors):
+    # given
+    cases = test_vectors["optimal_leverage_kelly"]
+
+    # when / then
+    assert len(cases) == 8
+    for case in cases:
+        args = case["args"]
+        df = pd.DataFrame({"date": args["dates"], "close": args["closes"]})
+        actual = finance.calculate_optimal_leverage_kelly(
+            df,
+            position_type=args["position_type"],
+            regime_start_date=args["regime_start_date"],
+            fractional_kelly_multiplier=args["fractional_kelly_multiplier"],
+            use_garch=args["use_garch"],
+        )
+        assert actual == pytest.approx(
+            case["expected"], rel=TOLERANCE, abs=TOLERANCE
+        ), args
+
+
+def test_performance_over_time_matches_vectors(test_vectors):
+    # given
+    cases = test_vectors["performance_over_time"]
+
+    # when / then
+    assert len(cases) == 3
+    for case in cases:
+        args = case["args"]
+        df = pd.DataFrame({"close": args["closes"]})
+        df.index = pd.to_datetime(args["dates"])
+        actual = finance.performance_over_time(df, args["start_date"], args["end_date"])
+        assert actual == pytest.approx(
+            case["expected"], rel=TOLERANCE, abs=TOLERANCE
+        ), args
+
+
+def test_daily_ohlc_to_weekly_matches_vectors(test_vectors):
+    # given
+    case = test_vectors["daily_ohlc_to_weekly"][0]
+    expected = case["expected"]
+
+    # when
+    weekly = finance.convert_daily_ohlc_data_to_weekly(
+        pd.DataFrame(case["args"]["bars"])
+    )
+
+    # then
+    assert len(weekly) == len(expected["date"])
+    assert [d.strftime("%Y-%m-%d") for d in weekly.index] == expected["date"]
+    for column in ["open", "high", "low", "close", "volume"]:
+        assert list(weekly[column]) == pytest.approx(
+            expected[column], rel=TOLERANCE
+        ), column

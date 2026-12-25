@@ -28,6 +28,7 @@
 
 pub mod error;
 pub mod finance;
+mod frames;
 mod garch;
 pub mod options;
 
