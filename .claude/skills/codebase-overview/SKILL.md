@@ -11,14 +11,23 @@ description: >
 
 # EETC Utils: Codebase Overview
 
-`eetc-utils` is a pure Python library, published to PyPI as `eetc-utils` and
-imported by East Empire Trading Company's trading services. It has no entry
-point of its own: callers import functions for quantitative finance and options
-math, HTTP clients for the EETC Data Hub, EETC Notifications Manager and the
-Anthropic API, a `configure_logging()` call for Cloud Logging JSON output, and
-abstract base classes plus two engines for running a strategy live or over
-historical bars. Everything runs in the caller's process; the only state on disk
-is the JSON and CSV result files a backtest writes.
+`eetc-utils` is a library of quantitative-finance utilities, published twice
+from this one repository: to PyPI as `eetc-utils` (pure Python, no compiler
+needed) and to crates.io as `eetc-utils` (pure Rust). Both are imported by East
+Empire Trading Company's trading services.
+
+The two are **independent implementations** of the same formulas, not bindings:
+there is no PyO3 and nothing is compiled into the Python wheel. They are held in
+step by `testdata/vectors.json`, written from the Python implementation by
+`scripts/generate_vectors.py` and asserted by both test suites. A change to a
+formula on one side must be made on the other, and the vectors regenerated.
+
+Neither half has an entry point of its own: callers import functions for
+quantitative finance and options math, HTTP clients for the EETC Data Hub, EETC
+Notifications Manager and the Anthropic API, a logging setup call for Cloud
+Logging JSON output, and the contracts plus two engines for running a strategy
+live or over historical bars. Everything runs in the caller's process; the only
+state on disk is the JSON and CSV result files a backtest writes.
 
 ## Using this overview
 
@@ -33,13 +42,13 @@ is the JSON and CSV result files a backtest writes.
 - `CLAUDE.md` — the workflow rules, commands, testing rules and review checklist for this repo
 - `pyproject.toml` — package metadata, deps and the `uv_build` backend; version lives here
 - `uv.lock` — resolved dependency lockfile (do not edit by hand)
-- `Makefile` — the everyday targets: sync, upgrade, reformat, publish
+- `Makefile` — the everyday targets for both halves: sync, upgrade, reformat, lint, test, publish
 - `ruff.toml` — lint rule selection, pinned to `py314` and black's line length
 - `README.md` — public API documentation with usage examples per module
 - `LICENSE` — MIT
 - `.gitignore` — also hides `.pypirc`, `dist/` and `.venv/`
 - `.github/dependabot.yml` — daily uv dependency updates
-- `.github/workflows/ci.yml` — on pull requests and pushes to `master`: black, ruff, mypy, pytest
+- `.github/workflows/ci.yml` — on pull requests and pushes to `master`: a Python job (black, ruff, mypy, pytest) and a Rust job (fmt, clippy, test)
 
 ### `src/eetc_utils/` — finance and platform utilities
 
@@ -65,6 +74,43 @@ is the JSON and CSV result files a backtest writes.
 - `src/eetc_utils/strategy/backtesting/broker_sim.py` — market-order fills with slippage and commission, positions, equity curve; `BrokerSim`, `Trade`
 - `src/eetc_utils/strategy/backtesting/metrics.py` — NAV series from trades, annualised return/vol/Sharpe/max drawdown; `compute_perf_stats`
 
+### `rust/` — the Rust crate
+
+- `rust/Cargo.toml` — crate metadata, the pinned dependency features and the clippy lint table
+- `rust/README.md` — the crate's public documentation, including every deliberate difference from the Python API
+- `rust/src/lib.rs` — crate docs and the module tree
+- `rust/src/error.rs` — the one `Error` enum and `Result` alias; conversions from polars, reqwest and serde_json
+- `rust/src/options.rs` — Black-Scholes, GEX, IV conversion, strike ranges; `black_scholes_price`, `OptionRight`
+- `rust/src/finance.rs` — Kelly sizing, GARCH forecast, DCF, OHLC resampling; `optimal_leverage_kelly`
+- `rust/src/garch.rs` — GARCH(1,1) maximum likelihood, fitted with SLSQP to match `arch`; private to `finance`
+- `rust/src/frames.rs` — shared polars column readers, epoch-day conversion and week bucketing; private
+- `rust/src/logging.rs` — the Cloud Logging JSON event formatter; `configure_logging`, `extract_trace_id`
+- `rust/src/clients/mod.rs` — the clients module tree
+- `rust/src/clients/request.rs` — `RequestSpec`, optional-parameter filtering and JSON-to-DataFrame shaping, shared by both client forms
+- `rust/src/clients/eetc_data/mod.rs` — the async `EetcDataClient`, every Data Hub read and write
+- `rust/src/clients/eetc_data/blocking.rs` — the blocking `EetcDataClient`, same API without `await`
+- `rust/src/clients/eetc_data/spec.rs` — one pure request builder per endpoint, plus the query-filter structs
+- `rust/src/clients/eetc_notifications/mod.rs` — the async notifications client: Telegram, X, email
+- `rust/src/clients/eetc_notifications/blocking.rs` — the blocking notifications client
+- `rust/src/clients/claude/mod.rs` — the async Claude client, calling `POST /v1/messages` directly
+- `rust/src/clients/claude/blocking.rs` — the blocking Claude client
+- `rust/src/strategy/mod.rs` — `Bar`, the live `Strategy` contract, and `bars_from_frame`
+- `rust/src/strategy/engine.rs` — `Engine` and `AsyncEngine`: fetch bars, then run the strategy
+- `rust/src/strategy/backtesting/mod.rs` — `Context`, the backtest `Strategy` contract, and `run_backtest`, the one bar loop
+- `rust/src/strategy/backtesting/engine.rs` — `BacktestEngine` and `AsyncBacktestEngine`, delegating to the engines above
+- `rust/src/strategy/backtesting/broker_sim.rs` — `BrokerSim`, `Trade`, `Side`, `EquityPoint`
+- `rust/src/strategy/backtesting/metrics.rs` — `compute_perf_stats`, `trades_to_pnl_series`
+- `rust/tests/common/mod.rs` — loads `testdata/vectors.json` and the float comparison the parity tests share
+- `rust/tests/vectors.rs` — asserts every ported function against the Python implementation's recorded output
+- `rust/tests/clients_eetc_data.rs` — Data Hub client against a local mock server: URL, query params, key header, batching, non-200
+- `rust/tests/clients_notifications_and_claude.rs` — the other two clients against a local mock server
+- `rust/tests/strategy.rs` — end-to-end backtest runs and the result files they write
+
+### `scripts/` and `testdata/` — shared between both implementations
+
+- `scripts/generate_vectors.py` — writes `testdata/vectors.json` from the Python implementation; run it after changing a formula
+- `testdata/vectors.json` — the cross-language test vectors both suites assert against (generated; do not edit by hand)
+
 ### `docs/`
 
 - `docs/logging.md` — the EETC logging standard this library implements: field names, severities, trace IDs
@@ -78,6 +124,7 @@ is the JSON and CSV result files a backtest writes.
 - `tests/clients/test_eetc_data.py` — every Data Hub method, with `requests.get` / `requests.post` patched
 - `tests/clients/test_eetc_notifications.py` — the three send methods, with `requests.post` patched
 - `tests/clients/test_claude.py` — message building and text extraction, with the SDK patched
+- `tests/test_vectors.py` — asserts the Python implementation against `testdata/vectors.json`, the same file the Rust suite uses
 
 ## Architecture
 
@@ -100,6 +147,44 @@ caller's service (trading bot, Cloud Run job)
                 ├── BrokerSim                          (fills, NAV)
                 └── output_dir/*.json, *.csv           (trades, equity, perf)
 ```
+
+### The Rust crate
+
+Same layers, with every client and engine in two always-compiled forms — async
+at the module root, blocking under `blocking`. There is no cargo feature to
+choose between them.
+
+```
+caller's service (Rust trading bot, Cloud Run job)
+  │
+  ├── options / finance ─────────────── pure math on slices and polars frames
+  │     └── garch.rs ──── slsqp crate ──→ the same Kraft algorithm SciPy drives
+  │
+  ├── logging ──────── tracing-subscriber ── stdout JSON ──→ Google Cloud Logging
+  │
+  ├── clients/
+  │     request.rs ──── RequestSpec + response shaping, shared by both forms
+  │       ├── eetc_data{,::blocking} ──── HTTPS ──→ EETC Data Hub
+  │       ├── eetc_notifications{,::blocking} ─ HTTPS ──→ Notifications Manager
+  │       └── claude{,::blocking} ──── HTTPS ──→ api.anthropic.com/v1/messages
+  │
+  └── strategy/
+        Strategy impl
+          └── Engine / AsyncEngine / BacktestEngine / AsyncBacktestEngine
+                └── backtesting::run_backtest   (the one bar loop)
+                      ├── BrokerSim             (fills, NAV)
+                      └── output_dir/*.json, *.csv
+```
+
+Two shapes keep the duplication down, and both matter when editing:
+
+- **One request description per endpoint.** `clients/request.rs` and each
+  client's `spec.rs` hold the URL, the optional-parameter filtering, the
+  500-symbol batching and the response shaping. The async and blocking clients
+  differ only in the line that sends. Change an endpoint there, not twice.
+- **One bar loop.** `strategy/backtesting/mod.rs` holds `run_backtest`; all four
+  engines call it. This is deliberately unlike the Python side, where `Engine`
+  and `BacktestEngine` are near-identical copies.
 
 ## Flows and Concepts
 
@@ -136,6 +221,12 @@ only in `strategy/engine.py`'s `Engine.__init__`; `ClaudeClient` leaves the
 `ANTHROPIC_API_KEY` fallback to the `anthropic` SDK. Nothing else reads the
 environment for credentials.
 
+In Rust the environment is only read where a constructor says so:
+`ClaudeClient::from_env()`, `Engine::from_env()` and
+`AsyncEngine::from_env()`. `Engine::new` uses the key it is given, where the
+Python reads `os.getenv("EETC_API_KEY", eetc_api_key)` and so lets the
+environment override an explicit argument.
+
 ### Logging behaviour
 
 `configure_logging()` replaces the root logger's handlers with one stdout
@@ -146,6 +237,23 @@ any `extra` fields flattened to top-level keys, single-line tracebacks, and a
 record's `trace_id` or the `trace_id_getter` callback. `extract_trace_id()`
 reads `traceparent` first, then `X-Cloud-Trace-Context`, and accepts only 32 hex
 characters.
+
+### Keeping the two implementations in step
+
+`scripts/generate_vectors.py` records what the Python implementation returns for
+a fixed set of inputs into `testdata/vectors.json`. `tests/test_vectors.py` and
+`rust/tests/vectors.rs` both assert against that file, so a formula that changes
+on one side and not the other fails a test rather than drifting silently.
+
+After changing any ported formula: change both implementations, run
+`make generate_test_vectors`, and check the diff to `testdata/vectors.json` is
+only what was intended.
+
+Two things the vectors pin beyond the numbers: GARCH parity is asserted at 1e-3
+relative, because both sides run an iterative optimiser (the likelihood itself
+matches `arch` exactly, and `rust/src/garch.rs` has a unit test proving it at
+`arch`'s own fitted parameters); and the logging vectors hold both
+implementations to the same JSON line, including the order of the keys.
 
 ### Tests import through `src.`
 

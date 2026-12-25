@@ -2,9 +2,17 @@
 
 [![PyPI version](https://badge.fury.io/py/eetc-utils.svg)](https://badge.fury.io/py/eetc-utils)
 [![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://www.python.org/downloads/)
+[![crates.io](https://img.shields.io/crates/v/eetc-utils.svg)](https://crates.io/crates/eetc-utils)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A Python library providing reusable utilities for financial analysis and algorithmic trading. Built by [East Empire Trading Company](https://github.com/east-empire-trading-company) for quantitative finance and trading strategy development.
+A library of reusable utilities for financial analysis and algorithmic trading, available for **Python and Rust**. Built by [East Empire Trading Company](https://github.com/east-empire-trading-company) for quantitative finance and trading strategy development.
+
+The two are independent implementations of the same formulas, living in one
+repository and published separately: `pip install eetc-utils` stays pure Python
+with no compiler needed, and `cargo add eetc-utils` is pure Rust. Shared test
+vectors in `testdata/vectors.json` are asserted by both test suites, so the two
+cannot drift apart unnoticed. Rust specifics, including every place the two APIs
+differ on purpose, are in [`rust/README.md`](rust/README.md).
 
 ## Features
 
@@ -35,8 +43,21 @@ A Python library providing reusable utilities for financial analysis and algorit
 
 ## Installation
 
+### Python
+
 ```bash
 pip install eetc-utils
+```
+
+### Rust
+
+```bash
+cargo add eetc-utils
+```
+
+```toml
+[dependencies]
+eetc-utils = "0.1"
 ```
 
 ## Quick Start
@@ -408,15 +429,73 @@ To generate API tokens:
 
 The Makefile commands automatically read credentials from `.pypirc` and pass them to `uv publish` via the `UV_PUBLISH_TOKEN` environment variable.
 
+## Rust
+
+The Rust crate lives in [`rust/`](rust/) and covers every module the Python
+package does. See [`rust/README.md`](rust/README.md) for the full module list
+and the differences table.
+
+```rust
+use eetc_utils::finance::{garch_annualized_volatility, position_size_kelly};
+use eetc_utils::options::{BlackScholesInputs, OptionRight, black_scholes_price};
+
+// Kelly position sizing.
+let size = position_size_kelly(10_000.0, 0.6, 2.0);
+
+// Black-Scholes, with the inputs named at the call site.
+let call = black_scholes_price(&BlackScholesInputs {
+    right: OptionRight::Call,
+    und_price: 100.0,
+    strike: 105.0,
+    rate: 0.05,
+    tte: 0.5,
+    implied_vol: 0.25,
+    pv_dividend: 0.0,
+});
+
+// GARCH(1,1) annualized volatility forecast.
+let volatility = garch_annualized_volatility(&closes)?;
+```
+
+Every client and engine ships in two always-compiled forms — async at the module
+root, blocking under `blocking`:
+
+```rust
+use eetc_utils::clients::eetc_data::{EetcDataClient, PriceQuery, blocking};
+
+// Async.
+let prices = EetcDataClient::new(api_key)
+    .get_price_data(&["AAPL"], &PriceQuery { from_date: Some("2024-01-01"), ..Default::default() })
+    .await?;
+
+// Blocking.
+let prices = blocking::EetcDataClient::new(api_key)
+    .get_price_data(&["AAPL"], &PriceQuery::default())?;
+```
+
+Running the Rust test suite, from the repository root:
+
+```bash
+make test_rust_code      # cargo test --manifest-path rust/Cargo.toml
+make lint_rust_code      # clippy, warnings denied
+make reformat_rust_code  # cargo fmt
+```
+
 ## Configuration
 
 ### Environment Variables
+
+Both the Python package and the Rust crate read the same variables.
 
 - `EETC_API_KEY`: API key for EETC Data Hub client (required for data access)
 - `ANTHROPIC_API_KEY`: API key for Claude client (required for Claude API access)
 - `LOG_FORMAT`: `json` (default) or `text` for readable local output, read by `configure_logging()`
 - `LOG_LEVEL`: `debug`, `info` (default), `warning` or `error`, read by `configure_logging()`
 - `GOOGLE_CLOUD_PROJECT`: Project ID for the Cloud Logging trace field (optional)
+
+In Rust these are read by `ClaudeClient::from_env()`, `Engine::from_env()` and
+`logging::configure_logging()`; the clients otherwise take their key as an
+argument, as they do in Python.
 
 ## Contributing
 
@@ -440,6 +519,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 - **Homepage**: [https://github.com/east-empire-trading-company/eetc-utils](https://github.com/east-empire-trading-company/eetc-utils)
 - **PyPI**: [https://pypi.org/project/eetc-utils/](https://pypi.org/project/eetc-utils/)
+- **crates.io**: [https://crates.io/crates/eetc-utils](https://crates.io/crates/eetc-utils)
 - **Bug Tracker**: [https://github.com/east-empire-trading-company/eetc-utils/issues](https://github.com/east-empire-trading-company/eetc-utils/issues)
 
 ## Support
