@@ -90,6 +90,37 @@ fn cumulative_normal_matches_python() {
     }
 }
 
+/// Abramowitz & Stegun 26.2.17's documented error bound.
+const AS_ERROR_BOUND: f64 = 7.5e-8;
+
+/// Tight bound at `x = 0`.
+///
+/// There the true CDF is exactly 0.5 and the approximation's own error is only
+/// 5e-10, so an error in the `b1` constant shows up undiluted. Everywhere else
+/// the intrinsic error nearly fills the bound above and would mask it.
+const CND_AT_ZERO_BOUND: f64 = 1e-9;
+
+#[test]
+fn cumulative_normal_is_accurate_against_the_true_normal_cdf() {
+    for case in cases("cumulative_normal_accuracy") {
+        let x = arg(case, "x");
+
+        let actual = cumulative_normal(x);
+
+        let error = (actual - expected(case)).abs();
+        let bound = if x == 0.0 {
+            CND_AT_ZERO_BOUND
+        } else {
+            AS_ERROR_BOUND
+        };
+        assert!(
+            error < bound,
+            "x = {x}: got {actual}, exact is {} (error {error:e} exceeds {bound:e})",
+            expected(case)
+        );
+    }
+}
+
 #[test]
 fn d1_matches_python() {
     for case in cases("d1") {

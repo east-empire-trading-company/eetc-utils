@@ -206,9 +206,10 @@ pub fn normal_pdf(x: f64) -> f64 {
 
 /// Cumulative normal distribution of `x`.
 ///
-/// Uses the Abramowitz & Stegun (1964) numerical approximation with six
+/// Uses the Abramowitz & Stegun (1964) numerical approximation 26.2.17 with six
 /// constants, accounting for negative values of `x`. Instead of `powi` for the
 /// t-values it uses multiplication, which is roughly 20 times more efficient.
+/// The approximation's error bound is 7.5e-8.
 ///
 /// Unlike the Python library's `CND(x, sdx)`, this takes only `x` and computes
 /// the density itself; passing a density that does not match `x` could only
@@ -219,15 +220,11 @@ pub fn normal_pdf(x: f64) -> f64 {
 /// ```
 /// use eetc_utils::options::cumulative_normal;
 ///
-/// assert!((cumulative_normal(0.0) - 0.5).abs() < 1e-7);
+/// assert!((cumulative_normal(0.0) - 0.5).abs() < 1e-9);
 /// ```
 pub fn cumulative_normal(x: f64) -> f64 {
     const P: f64 = 0.231_641_9;
-    // NOTE: Abramowitz & Stegun 26.2.17 gives b1 = 0.319381530. The Python
-    // implementation uses 0.319381350, which looks like a transposition, and
-    // this crate matches it deliberately so both libraries price identically.
-    // Fixing it would move every option price the Python library has produced.
-    const B1: f64 = 0.319_381_350;
+    const B1: f64 = 0.319_381_530;
     const B2: f64 = -0.356_563_782;
     const B3: f64 = 1.781_477_937;
     const B4: f64 = -1.821_255_978;

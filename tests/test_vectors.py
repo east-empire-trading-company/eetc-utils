@@ -234,3 +234,27 @@ def test_json_log_line_matches_vectors(test_vectors, restore_root_logger):
             record.trace_id = args["trace_id"]
 
         assert formatter.format(record) == case["expected"], case["name"]
+
+
+# Abramowitz & Stegun 26.2.17's documented error bound.
+AS_ERROR_BOUND = 7.5e-8
+
+# At x = 0 the true CDF is exactly 0.5 and the approximation's own error is only
+# 5e-10, so an error in the b1 constant shows up there undiluted. Elsewhere the
+# intrinsic error nearly fills the bound above and would mask it.
+CND_AT_ZERO_BOUND = 1e-9
+
+
+def test_cumulative_normal_is_accurate_against_the_true_normal_cdf(test_vectors):
+    # given
+    cases = test_vectors["cumulative_normal_accuracy"]
+
+    # when / then
+    assert len(cases) == 11
+    for case in cases:
+        x = case["args"]["x"]
+        actual = options.CND(x, options.PDF(x))
+        error = abs(actual - case["expected"])
+
+        bound = CND_AT_ZERO_BOUND if x == 0.0 else AS_ERROR_BOUND
+        assert error < bound, f"x={x}: error {error:e} exceeds {bound:e}"

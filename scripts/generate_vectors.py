@@ -14,6 +14,7 @@ import contextlib
 import io
 import json
 import logging
+import math
 import pathlib
 from typing import Any
 
@@ -155,6 +156,7 @@ def _options_vectors() -> dict[str, list[dict[str, Any]]]:
                 (450.0, 0.13, 1.0 / 365.0, 450.05),
             ]
         ],
+        "cumulative_normal_accuracy": _cumulative_normal_accuracy(),
         "d2": [
             {
                 "args": {"d1": d1, "iv": iv, "t": t},
@@ -163,6 +165,25 @@ def _options_vectors() -> dict[str, list[dict[str, Any]]]:
             for d1, iv, t in [(0.1, 0.25, 0.5), (-1.2, 0.13, 1.0 / 365.0)]
         ],
     }
+
+
+def _cumulative_normal_accuracy() -> list[dict[str, Any]]:
+    """Return CND against the true normal CDF, as an accuracy guard.
+
+    The Abramowitz & Stegun approximation is documented to within 7.5e-8, but a
+    constant with a transposed digit still met that bound, so the test holds it
+    an order of magnitude tighter than the error the correct constants produce.
+    """
+    grid = [-4.0, -2.0, -1.96, -1.0, -0.5, 0.0, 0.5, 1.0, 1.96, 2.0, 4.0]
+
+    return [
+        {
+            "args": {"x": x},
+            # The exact standard normal CDF.
+            "expected": 0.5 * (1.0 + math.erf(x / math.sqrt(2.0))),
+        }
+        for x in grid
+    ]
 
 
 def _finance_vectors() -> dict[str, list[dict[str, Any]]]:

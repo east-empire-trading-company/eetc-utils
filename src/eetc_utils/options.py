@@ -96,10 +96,10 @@ def PDF(x: float) -> float:
 
 def CND(x: float, sdx: float) -> float:
     """
-    Using the Abramowitz & Stegun (1964) numerical approximation with 6 constant
-    values. Account for negative values of x. Instead of using math.pow to
-    calculate the t-values, we use multiplication to achieve ~20 times
-    more efficiency.
+    Using the Abramowitz & Stegun (1964) numerical approximation 26.2.17 with
+    6 constant values, whose documented error bound is 7.5e-8. Account for
+    negative values of x. Instead of using math.pow to calculate the t-values,
+    we use multiplication to achieve ~20 times more efficiency.
 
     :param x: Input variable of the function.
     :param sdx: Probability density of x.
@@ -107,7 +107,7 @@ def CND(x: float, sdx: float) -> float:
     """
 
     P = 0.2316419
-    b1 = 0.319381350
+    b1 = 0.319381530
     b2 = -0.356563782
     b3 = 1.781477937
     b4 = -1.821255978
