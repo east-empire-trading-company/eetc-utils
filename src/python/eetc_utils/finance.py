@@ -1,3 +1,5 @@
+"""Kelly sizing, GARCH volatility, DCF valuation and price-data helpers."""
+
 import logging
 
 import numpy as np
@@ -31,9 +33,7 @@ def garch_annualized_volatility(df: pd.DataFrame) -> float:
 
     # compute the annualized volatility forecast
     volatility_forecast = np.sqrt(variance_forecast)
-    annualized_volatility_forecast = volatility_forecast * np.sqrt(252) / 100
-
-    return annualized_volatility_forecast
+    return volatility_forecast * np.sqrt(252) / 100
 
 
 def calculate_optimal_leverage_kelly(
@@ -185,7 +185,7 @@ def compound_interest(amount: float, period: int, interest: float) -> float:
     :return: Final amount after compounding, rounded to 2 decimal
         places.
     """
-    for x in range(0, period):
+    for _ in range(period):
         amount = amount + amount * (interest / 100)
 
     return round(amount, 2)
@@ -312,9 +312,7 @@ def intrinsic_value_using_dcf(
         present_value_of_cash_flow = projected_cash_flow / discount_rate_total
         present_value_of_cash_flow_total += present_value_of_cash_flow
 
-    intrinsic_value_per_share = present_value_of_cash_flow_total / shares
-
-    return intrinsic_value_per_share
+    return present_value_of_cash_flow_total / shares
 
 
 def convert_daily_ohlc_data_to_weekly(df: pd.DataFrame) -> pd.DataFrame:
@@ -341,6 +339,4 @@ def convert_daily_ohlc_data_to_weekly(df: pd.DataFrame) -> pd.DataFrame:
     df = df.resample("W").apply(logic)
     # set the index to the beginning of the week
     df.index = df.index - pd.tseries.frequencies.to_offset("6D")
-    df = df.sort_values(by=["date"])
-
-    return df
+    return df.sort_values(by=["date"])

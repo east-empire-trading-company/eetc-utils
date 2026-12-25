@@ -110,7 +110,7 @@ def test_json_formatter_puts_exception_on_the_same_line():
 
     # when
     try:
-        raise ValueError("bad input")
+        raise ValueError("bad input")  # noqa: TRY301
     except ValueError:
         output = _log(formatter, logging.ERROR, "Job failed.", exc_info=True)
 
@@ -266,7 +266,7 @@ def test_configure_logging_text_format_is_readable(
     configure_logging()
     logging.getLogger("app").warning("Retrying.", extra={"attempt": 2})
     try:
-        raise ValueError("bad input")
+        raise ValueError("bad input")  # noqa: TRY301
     except ValueError:
         logging.getLogger("app").exception("Job failed.")
 

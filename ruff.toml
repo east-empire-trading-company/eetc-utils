@@ -28,7 +28,8 @@ select = [
   "TRY",     # exception handling
   "RUF",     # ruff-specific, including implicit Optional
   "S101",    # no assert outside tests
-  "S113",    # no request without a timeout
+  # S113 (request without a timeout) is off: the EETC clients wait for slow
+  # Data Hub responses on purpose instead of timing out.
   "TD003", "TD004", "TD005",  # a TODO links to an issue, not an author
   "D401", "D204",  # the google convention excludes these two; the skill wants them
 ]

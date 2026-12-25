@@ -1,8 +1,11 @@
+"""Turn backtest trades and equity curves into P&L series and performance stats."""
+
 import numpy as np
 import pandas as pd
 
 
 def trades_to_pnl_series(trades):
+    """Return position, cash and NAV over time, indexed by trade timestamp."""
     if not trades:
         return pd.DataFrame()
 
@@ -23,6 +26,7 @@ def trades_to_pnl_series(trades):
 
 
 def compute_perf_stats(nav_series: pd.Series):
+    """Return annual return, annual volatility, Sharpe and max drawdown of a NAV series."""
     if nav_series is None or nav_series.empty:
         return {}
     returns = nav_series.pct_change().dropna()

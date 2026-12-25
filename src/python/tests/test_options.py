@@ -47,18 +47,6 @@ def test_calculate_option_price_black_scholes_call_option():
     implied_vol = 0.2
     pv_dividend = 0.0
 
-    # calculate expected components
-    div_yield = pv_dividend / und_price
-    f = und_price * math.exp((rate - div_yield) * tte)
-    d1 = (math.log(f / strike) + ((implied_vol**2 * tte) / 2)) / (
-        implied_vol * math.sqrt(tte)
-    )
-    d2 = d1 - (implied_vol * math.sqrt(tte))
-
-    # standard normal PDF
-    pdf_d1 = (math.exp(-0.5 * d1**2)) / math.sqrt(2 * math.pi)
-    pdf_d2 = (math.exp(-0.5 * d2**2)) / math.sqrt(2 * math.pi)
-
     # approximate CND values for this case
     expected_price_approx = 10.45
 

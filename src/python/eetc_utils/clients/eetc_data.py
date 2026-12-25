@@ -1,4 +1,6 @@
-from typing import Any
+"""HTTP client for reading from and writing to the EETC Data Hub."""
+
+from typing import Any, cast
 
 import pandas as pd
 import requests
@@ -59,8 +61,7 @@ class EETCDataClient:
         to_date: str | None = None,
         as_json: bool = False,
     ) -> pd.DataFrame | list[dict]:
-        """Get historical price data for one or more symbols from EETC Data
-        Hub via REST API.
+        """Get historical price data for one or more symbols from EETC Data Hub.
 
         Symbols are fetched in alphabetically sorted batches of
         PRICE_BATCH_SIZE, since each request costs about the same in
@@ -100,9 +101,7 @@ class EETCDataClient:
             return pd.DataFrame()
 
         df = pd.json_normalize(response_data)
-        df = df.sort_values(by=["symbol", "date"], ignore_index=True)
-
-        return df
+        return df.sort_values(by=["symbol", "date"], ignore_index=True)
 
     def get_fundamentals_data(
         self,
@@ -198,13 +197,10 @@ class EETCDataClient:
             return pd.DataFrame()
 
         df = pd.json_normalize(response_data)
-        df = df.sort_values(by=["date"])
-
-        return df
+        return df.sort_values(by=["date"])
 
     def get_indicators(self) -> dict[str, list[str]]:
-        """Get list of supported macroeconomic indicators grouped by
-        frequency.
+        """Get the supported macroeconomic indicators, grouped by frequency.
 
         :return: Dictionary mapping frequency types to lists of
             indicator names.
@@ -215,10 +211,7 @@ class EETCDataClient:
         # send the HTTP request to EETC Data Hub
         response = self._send_http_request(url, {})
 
-        # process and return response data
-        response_data = response.json()
-
-        return response_data
+        return cast(dict[str, list[str]], response.json())
 
     def get_companies(self, index: str | None = None) -> dict[str, Any]:
         """Get list of supported companies from EETC Data Hub.
@@ -239,10 +232,7 @@ class EETCDataClient:
         # send the HTTP request to EETC Data Hub
         response = self._send_http_request(url, params)
 
-        # process and return response data
-        response_data = response.json()
-
-        return response_data
+        return cast(dict[str, Any], response.json())
 
     def get_orders(
         self,
@@ -259,8 +249,7 @@ class EETCDataClient:
         position_id: str | None = None,
         as_json: bool = False,
     ) -> pd.DataFrame | list[dict]:
-        """Retrieve order records from the EETC Data Hub via the
-        `/orders` API.
+        """Retrieve order records from the EETC Data Hub `/orders` API.
 
         All parameters are optional filters that can be combined to
         narrow down results.
@@ -368,8 +357,7 @@ class EETCDataClient:
         symbol: str | None = None,
         as_json: bool = False,
     ) -> pd.DataFrame | list[dict]:
-        """Retrieve RogueTrader signals from the EETC Data Hub via the
-        `/roguetrader-signals` API.
+        """Retrieve RogueTrader signals from the `/roguetrader-signals` API.
 
         This endpoint returns eetc-roguetrader generated signals data
         with optional filtering. Filters can be combined to narrow
@@ -396,8 +384,7 @@ class EETCDataClient:
         return data if as_json else pd.json_normalize(data)
 
     def save_roguetrader_signals(self, signals: list[dict[str, Any]]) -> None:
-        """Save one or multiple eetc-roguetrader signals to the EETC Data
-        Hub.
+        """Save one or more eetc-roguetrader signals to the EETC Data Hub.
 
         :param signals: List of signal dictionaries. Each signal should
             contain:
@@ -493,8 +480,7 @@ class EETCDataClient:
             response.raise_for_status()
 
     def save_touch_events(self, events: list[dict[str, Any]]) -> None:
-        """Save one or multiple RogueTrader touch events to the EETC Data
-        Hub.
+        """Save one or more RogueTrader touch events to the EETC Data Hub.
 
         A touch event is one interaction of the underlying with a band
         level, traded or not. The hub appends every event it is sent: an
@@ -531,8 +517,7 @@ class EETCDataClient:
             response.raise_for_status()
 
     def save_gex_snapshots(self, snapshots: list[dict[str, Any]]) -> None:
-        """Save one or multiple RogueTrader GEX snapshots to the EETC Data
-        Hub.
+        """Save one or more RogueTrader GEX snapshots to the EETC Data Hub.
 
         A snapshot is the dealer gamma exposure of the streamed option
         chain at one moment of the session. The hub appends every snapshot

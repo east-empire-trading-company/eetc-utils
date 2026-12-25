@@ -1,3 +1,5 @@
+"""Engine that runs a backtesting `Strategy` over EETC Data Hub price data."""
+
 import json
 import os
 
@@ -9,6 +11,8 @@ from eetc_utils.strategy.backtesting.metrics import compute_perf_stats
 
 
 class Engine:
+    """Runs a strategy bar by bar through a `BrokerSim` and saves the results."""
+
     def __init__(self, eetc_api_key=None, output_dir="results", broker_sim=None):
         self._eetc_api_key = os.getenv("EETC_API_KEY", eetc_api_key)
         self.client = EETCDataClient(api_key=self._eetc_api_key)
@@ -17,6 +21,12 @@ class Engine:
         self.broker = broker_sim or BrokerSim()
 
     def run(self, strategy, symbol, start, end):
+        """Backtest `strategy` on `symbol` over Data Hub prices from `start` to `end`.
+
+        Writes the trades, equity curve and performance stats to `output_dir`.
+
+        :return: Dict with "trades", "equity" and "perf".
+        """
         output = {
             "trades": [],
             "equity": pd.DataFrame(),

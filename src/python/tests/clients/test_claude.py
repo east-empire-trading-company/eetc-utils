@@ -167,7 +167,9 @@ def test_send_message_propagates_api_error(claude_client):
     # given
     error = anthropic.APIConnectionError(request=Mock())
 
-    with patch.object(claude_client.client.messages, "create", side_effect=error):
-        # when / then
-        with pytest.raises(anthropic.APIConnectionError):
-            claude_client.send_message("Hello")
+    # when / then
+    with (
+        patch.object(claude_client.client.messages, "create", side_effect=error),
+        pytest.raises(anthropic.APIConnectionError),
+    ):
+        claude_client.send_message("Hello")

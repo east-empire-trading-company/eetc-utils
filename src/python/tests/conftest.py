@@ -268,8 +268,9 @@ def sample_daily_ohlc_for_weekly_conversion():
 
 @pytest.fixture
 def restore_root_logger():
-    """Fixture restoring the root logger's handlers and level after a test that
-    calls configure_logging.
+    """Restore the root logger's handlers and level after the test.
+
+    For tests that call configure_logging.
     """
     root = logging.getLogger()
     handlers, level = root.handlers[:], root.level

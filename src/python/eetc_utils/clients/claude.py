@@ -1,3 +1,5 @@
+"""Thin client for sending prompts to the Claude API."""
+
 from typing import Any
 
 import anthropic

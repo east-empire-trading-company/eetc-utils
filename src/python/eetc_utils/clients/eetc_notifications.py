@@ -1,3 +1,5 @@
+"""HTTP client for the EETC Notifications Manager: Telegram, X and email."""
+
 from typing import Any
 
 import requests

@@ -1,3 +1,5 @@
+"""Simulated broker that fills market orders with slippage and commission."""
+
 import uuid
 from dataclasses import dataclass
 
@@ -6,6 +8,8 @@ import pandas as pd
 
 @dataclass
 class Trade:
+    """One simulated fill."""
+
     trade_id: str
     order_id: str
     symbol: str
@@ -18,6 +22,8 @@ class Trade:
 
 
 class BrokerSim:
+    """Simulated broker holding cash, positions, fills and the equity curve."""
+
     def __init__(
         self,
         slippage=0.0005,
@@ -33,6 +39,7 @@ class BrokerSim:
         self.equity_curve = []
 
     def place_market_order(self, symbol, side, qty, bar, timestamp):
+        """Fill an order at the bar's close plus slippage and return the trade."""
         ref_price = float(bar["close"])
         sign = 1 if side.upper() == "BUY" else -1
         fill_price = ref_price * (1 + sign * self.slippage)
@@ -57,9 +64,9 @@ class BrokerSim:
         return trade
 
     def mark_to_market(self, bar, timestamp):
-        """Compute current NAV = cash + sum(position * price)"""
+        """Compute current NAV = cash + sum(position * price)."""
         nav = self.cash
-        for sym, qty in self.positions.items():
+        for qty in self.positions.values():
             nav += qty * float(bar["close"])
         self.equity_curve.append(
             {
