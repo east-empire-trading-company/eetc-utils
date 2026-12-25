@@ -1,7 +1,10 @@
+import logging
+
 import pandas as pd
 import pytest
 
 from src.eetc_utils import finance, options
+from src.eetc_utils.logging import JSONFormatter
 
 # Both sides evaluate the same formulas in IEEE 754 doubles, so anything beyond
 # rounding noise means the implementations have genuinely diverged.
@@ -204,3 +207,30 @@ def test_daily_ohlc_to_weekly_matches_vectors(test_vectors):
         assert list(weekly[column]) == pytest.approx(
             expected[column], rel=TOLERANCE
         ), column
+
+
+def test_json_log_line_matches_vectors(test_vectors, restore_root_logger):
+    # given
+    cases = test_vectors["json_log_line"]
+    del restore_root_logger  # Unused; requested because JSONFormatter is global state adjacent.
+
+    # when / then
+    assert len(cases) == 5
+    for case in cases:
+        args = case["args"]
+        formatter = JSONFormatter(args["project_id"])
+        record = logging.LogRecord(
+            name="eetc",
+            level=logging.getLevelName(args["severity"]),
+            pathname=__file__,
+            lineno=1,
+            msg=args["message"],
+            args=None,
+            exc_info=None,
+        )
+        for key, value in args["fields"].items():
+            setattr(record, key, value)
+        if args["trace_id"] is not None:
+            record.trace_id = args["trace_id"]
+
+        assert formatter.format(record) == case["expected"], case["name"]

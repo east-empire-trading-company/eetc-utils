@@ -31,6 +31,7 @@ pub mod error;
 pub mod finance;
 mod frames;
 mod garch;
+pub mod logging;
 pub mod options;
 
 pub use crate::error::{Error, Result};

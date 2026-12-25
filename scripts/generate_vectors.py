@@ -13,6 +13,7 @@ Run from the repository root:
 import contextlib
 import io
 import json
+import logging
 import pathlib
 from typing import Any
 
@@ -21,6 +22,7 @@ import pandas as pd
 from arch import arch_model
 
 from eetc_utils import finance, options
+from eetc_utils.logging import JSONFormatter
 
 VECTORS_PATH = (
     pathlib.Path(__file__).resolve().parent.parent / "testdata" / "vectors.json"
@@ -382,6 +384,97 @@ def _frame_vectors() -> dict[str, list[dict[str, Any]]]:
     }
 
 
+def _logging_vectors() -> dict[str, list[dict[str, Any]]]:
+    """Return the test vectors for the Cloud Logging JSON format.
+
+    Records the exact line JSONFormatter emits, so both implementations are
+    held to the same bytes rather than merely the same field names.
+    """
+    cases: list[dict[str, Any]] = []
+    scenarios: list[dict[str, Any]] = [
+        {
+            "name": "info_with_fields",
+            "severity": "INFO",
+            "level": logging.INFO,
+            "message": "Result written.",
+            "fields": {"result.rows": 42, "duration_ms": 17},
+            "project_id": "",
+            "trace_id": None,
+        },
+        {
+            "name": "error_with_cloud_trace",
+            "severity": "ERROR",
+            "level": logging.ERROR,
+            "message": "Job failed.",
+            "fields": {"job.id": "abc"},
+            "project_id": "east-empire-trading-company",
+            "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        },
+        {
+            "name": "warning_trace_without_project",
+            "severity": "WARNING",
+            "level": logging.WARNING,
+            "message": "Retrying.",
+            "fields": {},
+            "project_id": "",
+            "trace_id": "0af7651916cd43dd8448eb211c80319c",
+        },
+        {
+            "name": "debug_no_fields",
+            "severity": "DEBUG",
+            "level": logging.DEBUG,
+            "message": "Cache miss.",
+            "fields": {},
+            "project_id": "east-empire-trading-company",
+            "trace_id": None,
+        },
+        {
+            "name": "exception_fields_as_plain_fields",
+            "severity": "ERROR",
+            "level": logging.ERROR,
+            "message": "Job failed.",
+            "fields": {
+                "exception.type": "ValueError",
+                "exception.message": "bad input",
+            },
+            "project_id": "east-empire-trading-company",
+            "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736",
+        },
+    ]
+
+    for scenario in scenarios:
+        formatter = JSONFormatter(scenario["project_id"])
+        record = logging.LogRecord(
+            name="eetc",
+            level=scenario["level"],
+            pathname=__file__,
+            lineno=1,
+            msg=scenario["message"],
+            args=None,
+            exc_info=None,
+        )
+        for key, value in scenario["fields"].items():
+            setattr(record, key, value)
+        if scenario["trace_id"] is not None:
+            record.trace_id = scenario["trace_id"]
+
+        cases.append(
+            {
+                "name": scenario["name"],
+                "args": {
+                    "severity": scenario["severity"],
+                    "message": scenario["message"],
+                    "fields": scenario["fields"],
+                    "project_id": scenario["project_id"],
+                    "trace_id": scenario["trace_id"],
+                },
+                "expected": formatter.format(record),
+            }
+        )
+
+    return {"json_log_line": cases}
+
+
 def main() -> None:
     """Write testdata/vectors.json."""
     vectors: dict[str, Any] = {
@@ -394,6 +487,7 @@ def main() -> None:
         **_finance_vectors(),
         **_garch_vectors(),
         **_frame_vectors(),
+        **_logging_vectors(),
     }
 
     VECTORS_PATH.parent.mkdir(exist_ok=True)

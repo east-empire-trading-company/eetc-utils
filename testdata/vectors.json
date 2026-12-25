@@ -9078,5 +9078,70 @@
       },
       "expected": 0.0
     }
+  ],
+  "json_log_line": [
+    {
+      "name": "info_with_fields",
+      "args": {
+        "severity": "INFO",
+        "message": "Result written.",
+        "fields": {
+          "result.rows": 42,
+          "duration_ms": 17
+        },
+        "project_id": "",
+        "trace_id": null
+      },
+      "expected": "{\"severity\": \"INFO\", \"message\": \"Result written.\", \"result.rows\": 42, \"duration_ms\": 17}"
+    },
+    {
+      "name": "error_with_cloud_trace",
+      "args": {
+        "severity": "ERROR",
+        "message": "Job failed.",
+        "fields": {
+          "job.id": "abc"
+        },
+        "project_id": "east-empire-trading-company",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+      },
+      "expected": "{\"severity\": \"ERROR\", \"message\": \"Job failed.\", \"job.id\": \"abc\", \"logging.googleapis.com/trace\": \"projects/east-empire-trading-company/traces/4bf92f3577b34da6a3ce929d0e0e4736\"}"
+    },
+    {
+      "name": "warning_trace_without_project",
+      "args": {
+        "severity": "WARNING",
+        "message": "Retrying.",
+        "fields": {},
+        "project_id": "",
+        "trace_id": "0af7651916cd43dd8448eb211c80319c"
+      },
+      "expected": "{\"severity\": \"WARNING\", \"message\": \"Retrying.\", \"trace_id\": \"0af7651916cd43dd8448eb211c80319c\"}"
+    },
+    {
+      "name": "debug_no_fields",
+      "args": {
+        "severity": "DEBUG",
+        "message": "Cache miss.",
+        "fields": {},
+        "project_id": "east-empire-trading-company",
+        "trace_id": null
+      },
+      "expected": "{\"severity\": \"DEBUG\", \"message\": \"Cache miss.\"}"
+    },
+    {
+      "name": "exception_fields_as_plain_fields",
+      "args": {
+        "severity": "ERROR",
+        "message": "Job failed.",
+        "fields": {
+          "exception.type": "ValueError",
+          "exception.message": "bad input"
+        },
+        "project_id": "east-empire-trading-company",
+        "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+      },
+      "expected": "{\"severity\": \"ERROR\", \"message\": \"Job failed.\", \"exception.type\": \"ValueError\", \"exception.message\": \"bad input\", \"logging.googleapis.com/trace\": \"projects/east-empire-trading-company/traces/4bf92f3577b34da6a3ce929d0e0e4736\"}"
+    }
   ]
 }
