@@ -11,8 +11,9 @@ def find_strikes_in_range(range_length_perc: float, price: float) -> List[int]:
     :return: A list of strike prices within the implied range.
     """
 
-    lower_bound, upper_bound = int(price - (range_length_perc * price)), int(
-        price + (range_length_perc * price)
+    lower_bound, upper_bound = (
+        int(price - (range_length_perc * price)),
+        int(price + (range_length_perc * price)),
     )
     return list(range(lower_bound, upper_bound + 2))
 

@@ -43,12 +43,12 @@ state on disk is the JSON and CSV result files a backtest writes.
 - `pyproject.toml` — package metadata, deps and the `uv_build` backend; version lives here
 - `uv.lock` — resolved dependency lockfile (do not edit by hand)
 - `Makefile` — the everyday targets for both halves: sync, upgrade, reformat, lint, test, publish
-- `ruff.toml` — lint rule selection, pinned to `py314` and black's line length
+- `ruff.toml` — lint and format rule selection, pinned to `py314` and an 88-column line length
 - `README.md` — public API documentation with usage examples per module
 - `LICENSE` — MIT
 - `.gitignore` — also hides `.pypirc`, `dist/` and `.venv/`
 - `.github/dependabot.yml` — daily uv dependency updates
-- `.github/workflows/ci.yml` — on pull requests and pushes to `master`: a Python job (black, ruff, mypy, pytest) and a Rust job (fmt, clippy, test)
+- `.github/workflows/ci.yml` — on pull requests and pushes to `master`: a Python job (ruff format, ruff check, mypy, pytest) and a Rust job (fmt, clippy, test)
 
 ### `src/eetc_utils/` — finance and platform utilities
 

@@ -6,7 +6,7 @@ update_python_requirements:
 	uv sync
 
 reformat_code:
-	uv run black .
+	uv run ruff format .
 
 publish_package_on_pypi_test:
 	rm -rf dist

@@ -204,15 +204,17 @@ def test_daily_ohlc_to_weekly_matches_vectors(test_vectors):
     assert len(weekly) == len(expected["date"])
     assert [d.strftime("%Y-%m-%d") for d in weekly.index] == expected["date"]
     for column in ["open", "high", "low", "close", "volume"]:
-        assert list(weekly[column]) == pytest.approx(
-            expected[column], rel=TOLERANCE
-        ), column
+        assert list(weekly[column]) == pytest.approx(expected[column], rel=TOLERANCE), (
+            column
+        )
 
 
 def test_json_log_line_matches_vectors(test_vectors, restore_root_logger):
     # given
     cases = test_vectors["json_log_line"]
-    del restore_root_logger  # Unused; requested because JSONFormatter is global state adjacent.
+    del (
+        restore_root_logger
+    )  # Unused; requested because JSONFormatter is global state adjacent.
 
     # when / then
     assert len(cases) == 5

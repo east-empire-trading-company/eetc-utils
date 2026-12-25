@@ -102,9 +102,10 @@ uv sync                           # install deps (= make install_python_requirem
 uv run pytest                     # run all tests
 uv run pytest tests/test_finance.py          # run one test file
 uv run pytest tests/clients/test_eetc_data.py::test_name   # run one test
-make reformat_code                # black over the repo
+make reformat_code                # ruff format over the repo
 make update_python_requirements   # uv lock --upgrade && uv sync
-uv run ruff check .               # lint (ruff.toml); ruff is not yet a dev dependency
+uv run ruff check .                # lint (ruff.toml)
+uv run ruff format .              # format (replaces black)
 bash .claude/skills/codebase-overview/check-index.sh   # File Index is complete
 ```
 

@@ -213,9 +213,9 @@ def test_d1_calculates_black_scholes_d1():
     forward_price = 105.0
 
     # calculate expected d1
-    expected_d1 = (
-        math.log(forward_price / strike) + ((implied_vol**2 * tte) / 2)
-    ) / (implied_vol * math.sqrt(tte))
+    expected_d1 = (math.log(forward_price / strike) + ((implied_vol**2 * tte) / 2)) / (
+        implied_vol * math.sqrt(tte)
+    )
 
     # when
     result = D1(strike, implied_vol, tte, forward_price)

@@ -69,31 +69,29 @@ from eetc_utils.finance import (
     calculate_optimal_leverage_kelly,
     intrinsic_value_using_dcf,
     garch_annualized_volatility,
-    convert_daily_ohlc_data_to_weekly
+    convert_daily_ohlc_data_to_weekly,
 )
 import pandas as pd
 
 # Calculate optimal leverage using Kelly Criterion
-price_df = pd.DataFrame({
-    'date': pd.date_range('2020-01-01', periods=200),
-    'close': [100 + i * 0.5 for i in range(200)]
-})
+price_df = pd.DataFrame(
+    {
+        "date": pd.date_range("2020-01-01", periods=200),
+        "close": [100 + i * 0.5 for i in range(200)],
+    }
+)
 
 leverage = calculate_optimal_leverage_kelly(
     df=price_df,
     position_type="LONG",
     regime_start_date="2020-01-01",
     fractional_kelly_multiplier=0.5,
-    use_garch=False
+    use_garch=False,
 )
 
 # DCF valuation
 intrinsic_value = intrinsic_value_using_dcf(
-    cash_flow=1000000000,
-    growth_years=10,
-    shares=100000000,
-    growth_rate=1.15,
-    beta=1.2
+    cash_flow=1000000000, growth_years=10, shares=100000000, growth_rate=1.15, beta=1.2
 )
 
 # Forecast volatility using GARCH
@@ -110,7 +108,7 @@ from eetc_utils.options import (
     calculate_option_price_black_scholes,
     find_strikes_in_range,
     GEX,
-    calculate_underlying_iv_from_option_iv
+    calculate_underlying_iv_from_option_iv,
 )
 
 # Calculate Black-Scholes option price
@@ -121,22 +119,18 @@ call_price = calculate_option_price_black_scholes(
     rate=0.05,
     tte=0.5,
     implied_vol=0.25,
-    pv_dividend=0.0
+    pv_dividend=0.0,
 )
 
 # Find strike prices within a range
-strikes = find_strikes_in_range(
-    range_length_perc=0.1,
-    price=100.0
-)
+strikes = find_strikes_in_range(range_length_perc=0.1, price=100.0)
 
 # Calculate Gamma Exposure
 gex = GEX(oi=1000, gamma=0.05)
 
 # Convert option IV to underlying IV
 underlying_iv = calculate_underlying_iv_from_option_iv(
-    option_implied_vol=0.20,
-    t=30/365
+    option_implied_vol=0.20, t=30 / 365
 )
 ```
 
@@ -213,6 +207,7 @@ from eetc_utils.strategy.backtesting.strategy import Strategy
 from eetc_utils.strategy.backtesting.engine import BacktestEngine
 import pandas as pd
 
+
 class MyStrategy(Strategy):
     def on_start(self, context):
         self.position = 0
@@ -222,18 +217,19 @@ class MyStrategy(Strategy):
         if len(self.data) < 20:
             return
 
-        sma_short = self.data['close'].tail(5).mean()
-        sma_long = self.data['close'].tail(20).mean()
+        sma_short = self.data["close"].tail(5).mean()
+        sma_long = self.data["close"].tail(20).mean()
 
         if sma_short > sma_long and self.position == 0:
-            context['place_order']('buy', quantity=100)
+            context["place_order"]("buy", quantity=100)
             self.position = 100
         elif sma_short < sma_long and self.position > 0:
-            context['place_order']('sell', quantity=100)
+            context["place_order"]("sell", quantity=100)
             self.position = 0
 
     def on_stop(self, context):
         pass
+
 
 # Load historical data
 data = pd.read_csv("AAPL_historical.csv")
@@ -244,7 +240,7 @@ engine = BacktestEngine(
     data=data,
     symbol="AAPL",
     initial_capital=100000,
-    commission=0.001
+    commission=0.001,
 )
 
 results = engine.run()
@@ -360,7 +356,7 @@ make install_python_requirements
 ### Code Formatting
 
 ```bash
-make reformat_code  # Uses black for consistent code style
+make reformat_code  # Uses ruff format for consistent code style
 ```
 
 ### Testing
@@ -500,7 +496,7 @@ argument, as they do in Python.
 ## Contributing
 
 Contributions are welcome! Please ensure:
-- Code follows the project's style guide (enforced by `black`)
+- Code follows the project's style guide (enforced by `ruff format`)
 - All tests pass before submitting PR
 - New features include appropriate tests
 - Documentation is updated for API changes
