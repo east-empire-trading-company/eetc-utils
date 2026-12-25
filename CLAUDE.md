@@ -128,6 +128,12 @@ editable from `src/python/`. All manifests sit at the root, so run `uv` and
   SDK in `eetc_utils.clients.claude`, and
   `eetc_utils.finance.arch_model`. No test may make a real network call or
   fit a real GARCH model.
+- Both suites run offline: the autouse `block_network` fixture in `conftest.py`
+  fails any socket connect, and CI runs `cargo test` in a network namespace
+  with only loopback.
+- Rust: client tests point the client at an `httpmock` `MockServer` with
+  `with_base_url`; strategy tests feed bars through `run_over_bars`; a doc
+  example that calls an API is `no_run`.
 - Fixtures go in `src/python/tests/conftest.py`. Client fixtures use the dummy
   `api_key` fixture; never a real key.
 - A test that calls `configure_logging()` must request the

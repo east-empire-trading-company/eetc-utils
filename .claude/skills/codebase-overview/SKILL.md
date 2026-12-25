@@ -49,7 +49,7 @@ state on disk is the JSON and CSV result files a backtest writes.
 - `LICENSE` — MIT
 - `.gitignore` — also hides `.pypirc`, `.crates-io-token`, `dist/` and `.venv/`
 - `.github/dependabot.yml` — daily uv dependency updates
-- `.github/workflows/ci.yml` — on pull requests and pushes to `master`: a Python job (ruff format, ruff check, mypy, pytest) and a Rust job (fmt, clippy, test)
+- `.github/workflows/ci.yml` — on pull requests and pushes to `master`: a Python job (ruff format, ruff check, mypy, pytest) and a Rust job (fmt, clippy, then test inside a loopback-only network namespace)
 
 ### `src/python/eetc_utils/` — finance and platform utilities
 
@@ -117,7 +117,8 @@ state on disk is the JSON and CSV result files a backtest writes.
 
 ### `src/python/tests/`
 
-- `src/python/tests/conftest.py` — every fixture: the three clients with a dummy key, mock API payloads, OHLC frames, `restore_root_logger`
+- `src/python/tests/conftest.py` — every fixture: the three clients with a dummy key, mock API payloads, OHLC frames, `restore_root_logger`, and the autouse `block_network` guard that fails any real socket connect
+
 - `src/python/tests/test_finance.py` — finance math, with `arch_model` patched
 - `src/python/tests/test_options.py` — options math against known values
 - `src/python/tests/test_logging.py` — JSON and text output, severities, trace fields

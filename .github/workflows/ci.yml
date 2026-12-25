@@ -47,5 +47,12 @@ jobs:
       - name: Lint
         run: cargo clippy --all-targets -- -D warnings
 
-      - name: Test
-        run: cargo test
+      - name: Build tests
+        run: cargo test --no-run
+
+      # Only loopback exists in the namespace: httpmock works, any real call fails.
+      - name: Test (no network)
+        run: |
+          # ubuntu-24.04 blocks unprivileged user namespaces by default
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare --map-root-user --net sh -c 'ip link set lo up && cargo test --offline'
