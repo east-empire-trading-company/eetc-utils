@@ -14,6 +14,7 @@ version = "0.1.0"
 dependencies = [
  "approx",
  "serde_json",
+ "slsqp",
  "thiserror",
 ]
 
@@ -88,6 +89,12 @@ dependencies = [
  "serde_core",
  "zmij",
 ]
+
+[[package]]
+name = "slsqp"
+version = "1.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "efc936a3843a594a178e2e740be58a0bf23dfdca0fd3e5a02691e7f599edd22a"
 
 [[package]]
 name = "syn"

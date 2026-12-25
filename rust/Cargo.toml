@@ -21,6 +21,7 @@ name = "eetc_utils"
 path = "src/lib.rs"
 
 [dependencies]
+slsqp = "1.0.2"
 thiserror = "2.0.24"
 
 [dev-dependencies]

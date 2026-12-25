@@ -6,6 +6,16 @@
 //! bounds and the starting-value grid search all follow `arch` exactly. See
 //! `garch_annualized_volatility` in `src/eetc_utils/finance.py` for the Python
 //! side, and `testdata/vectors.json` for the parity vectors.
+//!
+//! The optimiser matters as much as the model: the likelihood is multimodal and
+//! neighbouring optima can sit behind barriers hundredths of a log-likelihood
+//! deep, so a different search lands on a different answer. `arch` hands the
+//! problem to SLSQP, and the `slsqp` crate is a Rust translation of the same
+//! Kraft algorithm by way of NLopt, so this follows the same trajectory. The
+//! gradients are the signed two-point differences SciPy falls back to when no
+//! analytic jacobian is supplied, which is how `arch` calls it.
+
+use slsqp::{Func, minimize};
 
 use crate::error::{Error, Result};
 
@@ -84,18 +94,11 @@ pub(crate) fn fit(y: &[f64]) -> Result<GarchFit> {
         mean_square,
     };
 
-    let objective = |point: &[f64]| -> f64 {
-        match natural_params(point, &conditioning) {
-            Some(params) => -loglikelihood(y, &params, &conditioning),
-            None => f64::INFINITY,
-        }
-    };
-
     let (omega, alpha, beta) = starting_values(&resids, &conditioning).ok_or_else(|| {
         Error::InvalidInput("no GARCH starting value produced a finite likelihood".to_owned())
     })?;
     let start = [mu_start, omega, alpha, beta];
-    let solution = nelder_mead(&start, &objective);
+    let solution = optimize(&start, y, &conditioning)?;
     let params = natural_params(&solution, &conditioning)
         .ok_or_else(|| Error::InvalidInput("the GARCH fit left the feasible region".to_owned()))?;
     let loglikelihood = loglikelihood(y, &params, &conditioning);
@@ -319,144 +322,152 @@ fn starting_values(resids: &[f64], cond: &Conditioning) -> Option<(f64, f64, f64
     candidates.first().map(|(_, params)| *params)
 }
 
-/// Minimises `objective` from `start` with Nelder-Mead, restarting at
-/// decreasing scales.
+/// SciPy's relative finite-difference step: `sqrt(machine epsilon)`.
 ///
-/// The GARCH likelihood is multimodal, and neighbouring optima can be separated
-/// by a barrier only hundredths of a log-likelihood deep. A simplex that starts
-/// small converges into whichever basin it began in, so the first restarts span
-/// a wide step and later ones narrow down to polish. A restart is only accepted
-/// when it improves, so widening can never make the fit worse.
-fn nelder_mead(start: &[f64; 4], objective: &impl Fn(&[f64]) -> f64) -> Vec<f64> {
-    const SCALES: [f64; 7] = [3.0, 1.0, 0.3, 0.1, 0.03, 0.003, 0.0003];
+/// A wider central difference was measurably worse on these series: at this
+/// curvature the added truncation error outweighs the gradient noise it
+/// removes, so the step SciPy actually uses is also the one that agrees best.
+const FD_REL_STEP: f64 = 1.490_116_119_384_765_6e-8;
 
-    let mut best = start.to_vec();
-    let mut best_value = objective(&best);
+/// Maximum objective evaluations before the fit is abandoned.
+const MAX_EVALUATIONS: usize = 20_000;
 
-    for scale in SCALES {
-        let candidate = nelder_mead_once(&best, objective, scale);
-        let value = objective(&candidate);
-        if value < best_value {
-            best_value = value;
-            best = candidate;
-        }
-    }
+/// How many times to restart SLSQP from its own answer.
+const RESTARTS: usize = 8;
 
-    best
+/// What the objective and constraint callbacks need to evaluate a point.
+#[derive(Clone, Copy)]
+struct Problem<'a> {
+    y: &'a [f64],
+    cond: &'a Conditioning,
 }
 
-fn nelder_mead_once(start: &[f64], objective: &impl Fn(&[f64]) -> f64, scale: f64) -> Vec<f64> {
-    const MAX_ITERATIONS: usize = 5_000;
-    const TOLERANCE: f64 = 1e-14;
-    const REFLECTION: f64 = 1.0;
-    const EXPANSION: f64 = 2.0;
-    const CONTRACTION: f64 = 0.5;
-    const SHRINK: f64 = 0.5;
+/// Writes SciPy's two-point forward-difference gradient of `f` at `x` into `out`.
+///
+/// The step is `sqrt(eps) * sign(x) * max(1, |x|)`, signed as SciPy signs it,
+/// and the probe is clipped into `bounds` the way SciPy clips points for SLSQP.
+/// `value` is `f(x)`, the near side of the difference.
+fn finite_difference_gradient(
+    f: &impl Fn(&[f64]) -> f64,
+    x: &[f64],
+    value: f64,
+    bounds: &[(f64, f64)],
+    out: &mut [f64],
+) {
+    let mut probe = x.to_vec();
 
-    let n = start.len();
-    let mut simplex: Vec<Vec<f64>> = Vec::new();
-    simplex.push(start.to_vec());
-    for i in 0..n {
-        let mut vertex = start.to_vec();
-        // mu is on the scale of a percentage return; the other three are a log
-        // variance and two logits, where an absolute step is the meaningful one.
-        // Steps sized to each parameter: a return, a variance level and two
-        // coefficients in [0, 1].
-        let step = match i {
-            0 => scale * start[0].abs().max(0.01),
-            1 => scale * start[1].abs().max(1e-6),
-            _ => scale * 0.1,
+    for i in 0..x.len() {
+        let sign = if x[i] >= 0.0 { 1.0 } else { -1.0 };
+        let step = FD_REL_STEP * sign * x[i].abs().max(1.0);
+        let (lower, upper) = bounds[i];
+
+        probe[i] = (x[i] + step).clamp(lower, upper);
+        let actual_step = probe[i] - x[i];
+        out[i] = if actual_step == 0.0 {
+            0.0
+        } else {
+            (f(&probe) - value) / actual_step
         };
-        vertex[i] += step;
-        simplex.push(vertex);
+        probe[i] = x[i];
     }
+}
 
-    let mut values: Vec<f64> = simplex.iter().map(|v| objective(v)).collect();
+/// Fits the model with SLSQP, returning the optimal parameter vector.
+fn optimize(start: &[f64; 4], y: &[f64], cond: &Conditioning) -> Result<Vec<f64>> {
+    let (omega_lower, omega_upper) = omega_bounds(cond);
+    let bounds = [
+        (f64::NEG_INFINITY, f64::INFINITY),
+        (omega_lower, omega_upper),
+        (0.0, 1.0),
+        (0.0, 1.0),
+    ];
 
-    for _ in 0..MAX_ITERATIONS {
-        let mut order: Vec<usize> = (0..simplex.len()).collect();
-        order.sort_by(|a, b| values[*a].total_cmp(&values[*b]));
-        let simplex_sorted: Vec<Vec<f64>> = order.iter().map(|i| simplex[*i].clone()).collect();
-        let values_sorted: Vec<f64> = order.iter().map(|i| values[*i]).collect();
-        simplex = simplex_sorted;
-        values = values_sorted;
+    let objective = |x: &[f64], gradient: Option<&mut [f64]>, problem: &mut Problem| -> f64 {
+        let negative = |point: &[f64]| match natural_params(point, problem.cond) {
+            Some(params) => -loglikelihood(problem.y, &params, problem.cond),
+            None => f64::INFINITY,
+        };
+        let value = negative(x);
 
-        let spread = (values[n] - values[0]).abs();
-        let widest = simplex[1..]
-            .iter()
-            .map(|v| {
-                v.iter()
-                    .zip(&simplex[0])
-                    .map(|(a, b)| (a - b).abs())
-                    .fold(0.0_f64, f64::max)
-            })
-            .fold(0.0_f64, f64::max);
-        if spread <= TOLERANCE && widest <= TOLERANCE {
+        if let Some(out) = gradient {
+            finite_difference_gradient(&negative, x, value, &bounds, out);
+        }
+
+        value
+    };
+
+    // arch's constraint rows are `a . x - b >= 0` over (omega, alpha, beta);
+    // SLSQP here wants them non-positive, so each is negated. The first three
+    // repeat the box bounds, as they do in arch, because dropping them would
+    // change the quadratic subproblem and so the path taken.
+    let non_negative = |index: usize| {
+        move |x: &[f64], gradient: Option<&mut [f64]>, _: &mut Problem| -> f64 {
+            if let Some(g) = gradient {
+                g.fill(0.0);
+                g[index] = -1.0;
+            }
+            -x[index]
+        }
+    };
+    let omega_non_negative = non_negative(1);
+    let alpha_non_negative = non_negative(2);
+    let beta_non_negative = non_negative(3);
+    let persistence_below_one = |x: &[f64], gradient: Option<&mut [f64]>, _: &mut Problem| -> f64 {
+        if let Some(g) = gradient {
+            g.fill(0.0);
+            g[2] = 1.0;
+            g[3] = 1.0;
+        }
+        x[2] + x[3] - 1.0
+    };
+    let constraints: Vec<&dyn Func<Problem>> = vec![
+        &omega_non_negative,
+        &alpha_non_negative,
+        &beta_non_negative,
+        &persistence_below_one,
+    ];
+
+    let problem = Problem { y, cond };
+    let mut best = start.to_vec();
+    let mut best_value = f64::INFINITY;
+
+    // SLSQP terminates on its own internal accuracy test, which can stop a
+    // little short. Re-running from its own answer resets the approximated
+    // Hessian and recovers the remainder; only an improvement is kept, so this
+    // cannot move the fit into a different basin.
+    for _ in 0..RESTARTS {
+        let outcome = minimize(
+            objective,
+            &best,
+            &bounds,
+            &constraints,
+            problem,
+            MAX_EVALUATIONS,
+            None,
+        );
+        // A failed search still carries its best point, which is the fit arch
+        // would also report with a convergence warning rather than an error.
+        let (point, value) = match outcome {
+            Ok((_, point, value)) | Err((_, point, value)) => (point, value),
+        };
+
+        // A non-finite value must be rejected explicitly: `value >= best_value`
+        // is false for NaN, which would otherwise accept it as an improvement
+        // and restart the next round from a point off the likelihood surface.
+        if !value.is_finite() || value >= best_value {
             break;
         }
-
-        let centroid: Vec<f64> = (0..n)
-            .map(|j| simplex[..n].iter().map(|v| v[j]).sum::<f64>() / n as f64)
-            .collect();
-
-        let step = |factor: f64| -> Vec<f64> {
-            (0..n)
-                .map(|j| centroid[j] + factor * (centroid[j] - simplex[n][j]))
-                .collect()
-        };
-
-        let reflected = step(REFLECTION);
-        let reflected_value = objective(&reflected);
-
-        if reflected_value < values[0] {
-            let expanded = step(EXPANSION);
-            let expanded_value = objective(&expanded);
-            if expanded_value < reflected_value {
-                simplex[n] = expanded;
-                values[n] = expanded_value;
-            } else {
-                simplex[n] = reflected;
-                values[n] = reflected_value;
-            }
-            continue;
-        }
-
-        if reflected_value < values[n - 1] {
-            simplex[n] = reflected;
-            values[n] = reflected_value;
-            continue;
-        }
-
-        let contracted = if reflected_value < values[n] {
-            step(CONTRACTION)
-        } else {
-            step(-CONTRACTION)
-        };
-        let contracted_value = objective(&contracted);
-        let better_than_worst = contracted_value < values[n].min(reflected_value);
-
-        if better_than_worst {
-            simplex[n] = contracted;
-            values[n] = contracted_value;
-            continue;
-        }
-
-        for i in 1..=n {
-            simplex[i] = (0..n)
-                .map(|j| simplex[0][j] + SHRINK * (simplex[i][j] - simplex[0][j]))
-                .collect();
-            values[i] = objective(&simplex[i]);
-        }
+        best_value = value;
+        best = point;
     }
 
-    let mut best = 0;
-    for i in 1..values.len() {
-        if values[i] < values[best] {
-            best = i;
-        }
+    if best_value.is_finite() {
+        return Ok(best);
     }
 
-    simplex[best].clone()
+    Err(Error::InvalidInput(
+        "the GARCH search found no feasible point".to_owned(),
+    ))
 }
 
 #[cfg(test)]
@@ -527,43 +538,11 @@ mod tests {
 
             let got_ll = loglikelihood(&y, &params, &cond);
 
-            println!(
-                "{name:>18} ll at arch params: got={got_ll:.9} want={want_ll:.9} (diff {:+.3e})",
-                got_ll - want_ll
-            );
-        }
-    }
-
-    #[test]
-    fn path_from_stall_to_arch_optimum() {
-        let (_, closes, want, _) = garch_cases()
-            .into_iter()
-            .find(|(n, ..)| n == "low_vol_400")
-            .expect("the low vol case exists");
-        let y = returns_of(&closes);
-        let resids: Vec<f64> = y.iter().map(|v| v - mean(&y)).collect();
-        let cond = Conditioning {
-            backcast: backcast(&resids),
-            var_bounds: variance_bounds(&resids),
-            mean_square: mean_of_squares(&resids),
-        };
-        let got = fit(&y).expect("fit succeeds");
-        let mine = [got.mu, got.omega, got.alpha, got.beta];
-
-        for step in 0..=10 {
-            let t = f64::from(step) / 10.0;
-            let blend = |a: f64, b: f64| a + t * (b - a);
-            let params = Params {
-                mu: blend(mine[0], want[0]),
-                omega: blend(mine[1], want[1]),
-                alpha: blend(mine[2], want[2]),
-                beta: blend(mine[3], want[3]),
-            };
-            println!(
-                "t={t:.1} omega={:.9} beta={:.9} ll={:.9}",
-                params.omega,
-                params.beta,
-                loglikelihood(&y, &params, &cond)
+            // The model, as distinct from the optimiser: at arch's own
+            // parameters the two likelihoods must be the same number.
+            assert!(
+                (got_ll - want_ll).abs() < 1e-9,
+                "{name}: got {got_ll}, arch reports {want_ll}"
             );
         }
     }
@@ -574,14 +553,18 @@ mod tests {
             let returns = returns_of(&closes);
             let got = fit(&returns).expect("fit succeeds");
 
-            println!(
-                "{name:>18} ll: got={:.9} want={want_ll:.9} (diff {:+.3e})",
+            // The fit must reach arch's optimum, give or take where SLSQP
+            // stops. Being below arch by more than this means a different
+            // optimum, which is the failure that matters here.
+            assert!(
+                got.loglikelihood - want_ll > -1e-2,
+                "{name}: fitted log-likelihood {} is worse than arch's {want_ll}; \
+                 got mu={} omega={} alpha={} beta={}, arch has {want:?}",
                 got.loglikelihood,
-                got.loglikelihood - want_ll
-            );
-            println!(
-                "{:>18}     mu {:+.9}/{:+.9}  omega {:.9}/{:.9}  alpha {:.9}/{:.9}  beta {:.9}/{:.9}",
-                "", got.mu, want[0], got.omega, want[1], got.alpha, want[2], got.beta, want[3]
+                got.mu,
+                got.omega,
+                got.alpha,
+                got.beta
             );
         }
     }
