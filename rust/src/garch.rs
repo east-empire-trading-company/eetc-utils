@@ -18,6 +18,7 @@
 use slsqp::{Func, minimize};
 
 use crate::error::{Error, Result};
+use crate::stats::{mean, mean_of_squares, population_variance};
 
 /// Decay used for the backcast and the variance-bound EWMA, as in `arch`.
 const DECAY: f64 = 0.94;
@@ -59,6 +60,19 @@ struct Conditioning {
     mean_square: f64,
 }
 
+impl Conditioning {
+    /// Derives everything a fit is conditioned on from the starting residuals.
+    fn new(resids: &[f64]) -> Self {
+        let backcast = backcast(resids);
+
+        Self {
+            backcast,
+            var_bounds: variance_bounds(resids, backcast),
+            mean_square: mean_of_squares(resids),
+        }
+    }
+}
+
 /// Fits a constant-mean GARCH(1,1) with normal errors to `y`.
 ///
 /// # Errors
@@ -88,11 +102,7 @@ pub(crate) fn fit(y: &[f64]) -> Result<GarchFit> {
         ));
     }
 
-    let conditioning = Conditioning {
-        backcast: backcast(&resids),
-        var_bounds: variance_bounds(&resids),
-        mean_square,
-    };
+    let conditioning = Conditioning::new(&resids);
 
     let (omega, alpha, beta) = starting_values(&resids, &conditioning).ok_or_else(|| {
         Error::InvalidInput("no GARCH starting value produced a finite likelihood".to_owned())
@@ -101,28 +111,25 @@ pub(crate) fn fit(y: &[f64]) -> Result<GarchFit> {
     let solution = optimize(&start, y, &conditioning)?;
     let params = natural_params(&solution, &conditioning)
         .ok_or_else(|| Error::InvalidInput("the GARCH fit left the feasible region".to_owned()))?;
-    let loglikelihood = loglikelihood(y, &params, &conditioning);
+    // One pass yields both the likelihood and the final state the one-step
+    // forecast needs.
+    let fitted = evaluate(y, &params, &conditioning);
 
-    if !loglikelihood.is_finite() {
+    if !fitted.loglikelihood.is_finite() {
         return Err(Error::InvalidInput(
             "the GARCH likelihood did not converge to a finite value".to_owned(),
         ));
     }
-
-    let resids = y.iter().map(|v| v - params.mu).collect::<Vec<f64>>();
-    let sigma2 = conditional_variances(&resids, &params, &conditioning);
-    let last_resid = resids.last().copied().unwrap_or(0.0);
-    let last_sigma2 = sigma2.last().copied().unwrap_or(conditioning.backcast);
 
     Ok(GarchFit {
         mu: params.mu,
         omega: params.omega,
         alpha: params.alpha,
         beta: params.beta,
-        loglikelihood,
+        loglikelihood: fitted.loglikelihood,
         variance_forecast: params.omega
-            + params.alpha * last_resid.powi(2)
-            + params.beta * last_sigma2,
+            + params.alpha * fitted.last_resid.powi(2)
+            + params.beta * fitted.last_sigma2,
     })
 }
 
@@ -169,14 +176,6 @@ fn omega_bounds(cond: &Conditioning) -> (f64, f64) {
     (1e-8 * cond.mean_square, 10.0 * cond.mean_square)
 }
 
-fn mean(values: &[f64]) -> f64 {
-    values.iter().sum::<f64>() / values.len() as f64
-}
-
-fn mean_of_squares(values: &[f64]) -> f64 {
-    values.iter().map(|v| v * v).sum::<f64>() / values.len() as f64
-}
-
 /// Exponentially weighted average of the leading squared residuals.
 fn backcast(resids: &[f64]) -> f64 {
     let tau = BACKCAST_TAU.min(resids.len());
@@ -192,53 +191,35 @@ fn backcast(resids: &[f64]) -> f64 {
 }
 
 /// Loose per-observation bounds that keep the likelihood from going NaN.
-fn variance_bounds(resids: &[f64]) -> Vec<(f64, f64)> {
-    let nobs = resids.len();
-    let tau = BACKCAST_TAU.min(nobs);
-    let weights: Vec<f64> = (0..tau).map(|i| DECAY.powi(i as i32)).collect();
-    let total: f64 = weights.iter().sum();
-    let initial: f64 = resids
-        .iter()
-        .take(tau)
-        .zip(&weights)
-        .map(|(r, w)| r * r * (w / total))
-        .sum();
-
-    // The same EWMA recursion arch runs to build the bounds.
-    let mut ewma = vec![0.0; nobs];
-    let mut previous = initial;
-    for (t, resid) in resids.iter().enumerate() {
-        ewma[t] = previous;
-        previous = DECAY * previous + (1.0 - DECAY) * resid * resid;
-    }
-
+///
+/// `initial` is the backcast, which starts the same EWMA recursion `arch` runs.
+fn variance_bounds(resids: &[f64], initial: f64) -> Vec<(f64, f64)> {
     let variance = population_variance(resids);
     let max_square = resids.iter().map(|r| r * r).fold(0.0_f64, f64::max);
     let min_upper = 1.0 + max_square;
     let lower_floor = variance / 1e8;
     let upper_ceiling = 1e7 * (1.0 + max_square);
 
-    ewma.into_iter()
-        .map(|bound| {
-            let mut lower = bound / 1e6;
-            let mut upper = bound * 1e6;
-            if lower < lower_floor {
-                lower = lower_floor;
-            }
-            if upper < min_upper {
-                upper = min_upper;
-            }
-            if upper > upper_ceiling {
-                upper = upper_ceiling;
-            }
-            (lower, upper)
-        })
-        .collect()
-}
+    let mut bounds = Vec::with_capacity(resids.len());
+    let mut previous = initial;
+    for resid in resids {
+        let mut lower = previous / 1e6;
+        let mut upper = previous * 1e6;
+        if lower < lower_floor {
+            lower = lower_floor;
+        }
+        if upper < min_upper {
+            upper = min_upper;
+        }
+        if upper > upper_ceiling {
+            upper = upper_ceiling;
+        }
+        bounds.push((lower, upper));
 
-fn population_variance(values: &[f64]) -> f64 {
-    let mu = mean(values);
-    values.iter().map(|v| (v - mu).powi(2)).sum::<f64>() / values.len() as f64
+        previous = DECAY * previous + (1.0 - DECAY) * resid * resid;
+    }
+
+    bounds
 }
 
 /// Clamps a conditional variance into its bounds the way `arch` does.
@@ -259,44 +240,64 @@ fn bounds_check(sigma2: f64, (lower, upper): (f64, f64)) -> f64 {
     sigma2
 }
 
-/// Runs the GARCH(1,1) variance recursion over `resids`.
-fn conditional_variances(resids: &[f64], params: &Params, cond: &Conditioning) -> Vec<f64> {
-    let mut sigma2 = vec![0.0; resids.len()];
+/// What one pass of the variance recursion produced.
+struct Evaluation {
+    /// Gaussian log-likelihood, or negative infinity off the surface.
+    loglikelihood: f64,
+    /// Residual of the final observation, for the one-step forecast.
+    last_resid: f64,
+    /// Conditional variance of the final observation, for the one-step forecast.
+    last_sigma2: f64,
+}
 
-    for t in 0..resids.len() {
-        let (previous_square, previous_sigma2) = if t == 0 {
-            (cond.backcast, cond.backcast)
-        } else {
-            (resids[t - 1].powi(2), sigma2[t - 1])
-        };
+/// Runs the GARCH(1,1) recursion and accumulates the Gaussian log-likelihood.
+///
+/// The recursion carries only the previous squared residual and the previous
+/// variance, so this keeps them as scalars rather than building a residual and
+/// a variance vector per call. The optimiser evaluates this on the order of
+/// thousands of times per fit, five times over for each finite-difference
+/// gradient, so those two allocations dominated the fit.
+fn evaluate(y: &[f64], params: &Params, cond: &Conditioning) -> Evaluation {
+    let ln_tau = std::f64::consts::TAU.ln();
+    let mut total = 0.0;
+    let mut resid = 0.0;
+    let mut previous_square = cond.backcast;
+    let mut previous_sigma2 = cond.backcast;
+
+    for (t, value) in y.iter().enumerate() {
+        resid = value - params.mu;
 
         let raw = params.omega + params.alpha * previous_square + params.beta * previous_sigma2;
-        sigma2[t] = bounds_check(raw, cond.var_bounds[t]);
+        let sigma2 = bounds_check(raw, cond.var_bounds[t]);
+        if sigma2 <= 0.0 || !sigma2.is_finite() {
+            return Evaluation {
+                loglikelihood: f64::NEG_INFINITY,
+                last_resid: resid,
+                last_sigma2: sigma2,
+            };
+        }
+
+        total += ln_tau + sigma2.ln() + (resid * resid) / sigma2;
+        previous_square = resid * resid;
+        previous_sigma2 = sigma2;
     }
 
-    sigma2
+    Evaluation {
+        loglikelihood: -0.5 * total,
+        last_resid: resid,
+        last_sigma2: previous_sigma2,
+    }
 }
 
 /// Gaussian log-likelihood of `y` under `params`.
 fn loglikelihood(y: &[f64], params: &Params, cond: &Conditioning) -> f64 {
-    let resids: Vec<f64> = y.iter().map(|v| v - params.mu).collect();
-    let sigma2 = conditional_variances(&resids, params, cond);
-
-    let mut total = 0.0;
-    for (resid, variance) in resids.iter().zip(&sigma2) {
-        if *variance <= 0.0 || !variance.is_finite() {
-            return f64::NEG_INFINITY;
-        }
-        total += std::f64::consts::TAU.ln() + variance.ln() + (resid * resid) / variance;
-    }
-
-    -0.5 * total
+    evaluate(y, params, cond).loglikelihood
 }
 
 /// Picks starting values by the same grid search `arch` uses.
 fn starting_values(resids: &[f64], cond: &Conditioning) -> Option<(f64, f64, f64)> {
     let target = cond.mean_square;
-    let mut candidates: Vec<(f64, (f64, f64, f64))> = Vec::new();
+    let mut best: Option<(f64, (f64, f64, f64))> = None;
 
     for alpha in [0.01, 0.05, 0.1, 0.2] {
         for persistence in [0.5, 0.7, 0.9, 0.98] {
@@ -311,15 +312,16 @@ fn starting_values(resids: &[f64], cond: &Conditioning) -> Option<(f64, f64, f64
             // arch evaluates the grid on the residuals directly, so the mean is
             // already removed and mu is zero here.
             let candidate = loglikelihood(resids, &params, cond);
-            if candidate.is_finite() {
-                candidates.push((candidate, (omega, alpha, beta)));
+
+            // A strict comparison keeps the first of equal candidates, which is
+            // what argmax picks in arch.
+            if candidate.is_finite() && best.is_none_or(|(best, _)| candidate > best) {
+                best = Some((candidate, (omega, alpha, beta)));
             }
         }
     }
 
-    candidates.sort_by(|a, b| b.0.total_cmp(&a.0));
-
-    candidates.first().map(|(_, params)| *params)
+    best.map(|(_, params)| params)
 }
 
 /// SciPy's relative finite-difference step: `sqrt(machine epsilon)`.
@@ -524,11 +526,7 @@ mod tests {
         for (name, closes, want, want_ll) in garch_cases() {
             let y = returns_of(&closes);
             let resids: Vec<f64> = y.iter().map(|v| v - mean(&y)).collect();
-            let cond = Conditioning {
-                backcast: backcast(&resids),
-                var_bounds: variance_bounds(&resids),
-                mean_square: mean_of_squares(&resids),
-            };
+            let cond = Conditioning::new(&resids);
             let params = Params {
                 mu: want[0],
                 omega: want[1],

@@ -28,6 +28,7 @@ pub mod blocking;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
+use crate::clients::request;
 use crate::error::{Error, Result};
 
 /// The default model, matching the Python library's `DEFAULT_MODEL`.
@@ -354,17 +355,13 @@ impl ClaudeClient {
             .send()
             .await?;
         let status = response.status();
+        let body = response.text().await.unwrap_or_default();
 
         if !status.is_success() {
-            let body = response.text().await.unwrap_or_default();
-            return Err(Error::Status {
-                status: status.as_u16(),
-                url,
-                body,
-            });
+            return Err(request::status_error(status.as_u16(), &url, body));
         }
 
-        Ok(serde_json::from_str(&response.text().await?)?)
+        request::parse_body(&body)
     }
 }
 

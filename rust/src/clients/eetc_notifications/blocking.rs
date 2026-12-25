@@ -20,7 +20,8 @@ use serde_json::Value;
 use crate::clients::eetc_notifications::{
     API_KEY_HEADER, DEFAULT_BASE_URL, email_request, telegram_request, x_request,
 };
-use crate::error::{Error, Result};
+use crate::clients::request;
+use crate::error::Result;
 
 /// A blocking client for the EETC Notifications Manager API.
 ///
@@ -95,17 +96,13 @@ impl EetcNotificationsClient {
             .json(payload)
             .send()?;
         let status = response.status();
+        let body = response.text().unwrap_or_default();
 
         if status.is_client_error() || status.is_server_error() {
-            let body = response.text().unwrap_or_default();
-            return Err(Error::Status {
-                status: status.as_u16(),
-                url,
-                body,
-            });
+            return Err(request::status_error(status.as_u16(), &url, body));
         }
 
-        Ok(serde_json::from_str(&response.text()?)?)
+        request::parse_body(&body)
     }
 
     /// Sends a message to the EETC Telegram channel.

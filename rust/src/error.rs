@@ -44,6 +44,16 @@ pub enum Error {
     /// A response body was not the JSON the endpoint is documented to return.
     #[error("could not parse the response: {0}")]
     Decode(String),
+
+    /// Reading or writing a file failed.
+    #[error("io error: {0}")]
+    Io(String),
+}
+
+impl From<std::io::Error> for Error {
+    fn from(error: std::io::Error) -> Self {
+        Self::Io(error.to_string())
+    }
 }
 
 impl From<reqwest::Error> for Error {

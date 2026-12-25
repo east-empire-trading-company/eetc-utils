@@ -128,8 +128,7 @@ fn parse_level(value: &str) -> tracing::level_filters::LevelFilter {
         "trace" => LevelFilter::TRACE,
         "debug" => LevelFilter::DEBUG,
         "warning" | "warn" => LevelFilter::WARN,
-        "error" => LevelFilter::ERROR,
-        "critical" => LevelFilter::ERROR,
+        "error" | "critical" => LevelFilter::ERROR,
         _ => LevelFilter::INFO,
     }
 }
@@ -189,27 +188,30 @@ impl JsonFormatter {
     /// Returns the JSON line for an event's collected fields and severity.
     ///
     /// Fields keep the order they were recorded in, after `severity` and
-    /// `message`. Note that `Map::remove` is a swap-remove once serde_json
-    /// preserves order, so the reserved keys are skipped while copying rather
-    /// than removed.
+    /// `message`, and are moved rather than copied. Note that `Map::remove` is
+    /// a swap-remove once serde_json preserves order, which would reorder the
+    /// remaining keys, so the reserved keys are filtered out while moving.
     fn line(&self, severity: &str, fields: Map<String, Value>) -> String {
-        let message = fields
-            .get("message")
-            .cloned()
-            .unwrap_or_else(|| Value::String(String::new()));
-
         let mut entry = Map::new();
         entry.insert("severity".to_owned(), Value::String(severity.to_owned()));
-        entry.insert("message".to_owned(), message);
-        for (name, value) in &fields {
-            if name != "message" && name != "trace_id" {
-                entry.insert(name.clone(), value.clone());
+        // Reserve message's position; an event without one keeps the empty string.
+        entry.insert("message".to_owned(), Value::String(String::new()));
+
+        let mut trace_id = None;
+        for (name, value) in fields {
+            match name.as_str() {
+                // Re-inserting updates in place, so message keeps its position.
+                "message" => {
+                    entry.insert(name, value);
+                }
+                "trace_id" => trace_id = value.as_str().map(str::to_owned),
+                _ => {
+                    entry.insert(name, value);
+                }
             }
         }
 
-        let trace_id = fields
-            .get("trace_id")
-            .and_then(|value| value.as_str().map(str::to_owned))
+        let trace_id = trace_id
             .filter(|value| !value.is_empty())
             .or_else(|| self.trace_id_getter.as_ref().and_then(|getter| getter()))
             .filter(|value| !value.is_empty());

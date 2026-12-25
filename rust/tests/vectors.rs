@@ -356,9 +356,16 @@ fn optimal_leverage_kelly_matches_python() {
         } else {
             ((actual - want) / want).abs()
         };
+        // Only the GARCH path runs an optimiser; the historical-variance path is
+        // deterministic arithmetic and must agree to the tight bound.
+        let tolerance = if config.use_garch {
+            GARCH_TOLERANCE
+        } else {
+            common::TOLERANCE
+        };
 
         assert!(
-            relative <= GARCH_TOLERANCE,
+            relative <= tolerance,
             "{:?} use_garch={}: got {actual}, expected {want} (relative {relative:e})",
             config.position_type,
             config.use_garch

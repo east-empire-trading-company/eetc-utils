@@ -27,6 +27,12 @@ pub(crate) struct RequestSpec {
     pub body: Option<Value>,
     /// Statuses the endpoint treats as success. Anything else is an error.
     pub accepted: &'static [u16],
+    /// Whether the response body is worth parsing.
+    ///
+    /// A write echoes the request back and no caller reads it, so decoding it
+    /// would only turn a successful write into a decode error if the endpoint
+    /// ever answered with something other than JSON.
+    pub decode: bool,
 }
 
 /// Statuses a read endpoint accepts.
@@ -44,6 +50,7 @@ impl RequestSpec {
             params,
             body: None,
             accepted: READ_OK,
+            decode: true,
         }
     }
 
@@ -55,6 +62,7 @@ impl RequestSpec {
             params: Vec::new(),
             body: Some(body),
             accepted: WRITE_OK,
+            decode: false,
         }
     }
 }
@@ -63,21 +71,55 @@ impl RequestSpec {
 ///
 /// The Python clients build a dict and strip the `None`s before sending, so an
 /// absent filter is never sent as an empty value.
-pub(crate) fn optional_params(pairs: &[(&str, Option<String>)]) -> Vec<(String, String)> {
+pub(crate) fn optional_params<const N: usize>(
+    pairs: [(&str, Option<String>); N],
+) -> Vec<(String, String)> {
     pairs
-        .iter()
-        .filter_map(|(name, value)| {
-            value
-                .as_ref()
-                .map(|value| ((*name).to_owned(), value.clone()))
-        })
+        .into_iter()
+        .filter_map(|(name, value)| value.map(|value| (name.to_owned(), value)))
         .collect()
 }
 
+/// Turns a finished response into its JSON body, or the error its status implies.
+///
+/// This is where every client agrees on what a status means, so the blocking
+/// and async halves of each really do differ only in the line that sends.
+pub(crate) fn interpret(spec: &RequestSpec, status: u16, body: String) -> Result<Value> {
+    if !spec.accepted.contains(&status) {
+        return Err(status_error(status, &spec.url, body));
+    }
+    if !spec.decode {
+        return Ok(Value::Null);
+    }
+
+    parse_body(&body)
+}
+
+/// Builds the error a rejected status produces.
+pub(crate) fn status_error(status: u16, url: &str, body: String) -> Error {
+    Error::Status {
+        status,
+        url: url.to_owned(),
+        body,
+    }
+}
+
+/// Parses a response body, treating an empty one as `null`.
+pub(crate) fn parse_body(text: &str) -> Result<Value> {
+    if text.trim().is_empty() {
+        return Ok(Value::Null);
+    }
+
+    Ok(serde_json::from_str(text)?)
+}
+
 /// Returns the response body as a JSON array of rows.
-pub(crate) fn rows(body: &Value) -> Result<Vec<Value>> {
+///
+/// Takes the body by value: every caller owns a freshly parsed response, and
+/// cloning the array would copy every record.
+pub(crate) fn rows(body: Value) -> Result<Vec<Value>> {
     match body {
-        Value::Array(rows) => Ok(rows.clone()),
+        Value::Array(rows) => Ok(rows),
         other => Err(Error::Decode(format!(
             "expected a list of records, got {other}"
         ))),
@@ -118,7 +160,7 @@ mod tests {
 
     #[test]
     fn optional_params_keeps_only_what_was_supplied() {
-        let params = optional_params(&[
+        let params = optional_params([
             ("date", None),
             ("from_date", Some("2024-01-01".to_owned())),
             ("to_date", None),
@@ -139,7 +181,7 @@ mod tests {
 
     #[test]
     fn rows_rejects_a_body_that_is_not_a_list() {
-        let result = rows(&serde_json::json!({"detail": "nope"}));
+        let result = rows(serde_json::json!({"detail": "nope"}));
 
         assert!(matches!(result, Err(Error::Decode(_))), "got {result:?}");
     }

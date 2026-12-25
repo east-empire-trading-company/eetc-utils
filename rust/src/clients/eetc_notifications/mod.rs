@@ -23,25 +23,15 @@ pub mod blocking;
 
 use serde_json::{Value, json};
 
-use crate::error::{Error, Result};
+use crate::clients::request;
+use crate::error::Result;
 
 /// The header the Notifications Manager authenticates with.
 pub(crate) const API_KEY_HEADER: &str = "X-API-Key";
 
 /// The live EETC Notifications Manager.
-pub(crate) const DEFAULT_BASE_URL: &str =
+pub const DEFAULT_BASE_URL: &str =
     "https://eetc-notifications-manager-148296566920.us-east1.run.app";
-
-/// Returns the URL of the live EETC Notifications Manager.
-///
-/// # Examples
-///
-/// ```
-/// assert!(eetc_utils::clients::eetc_notifications::default_base_url().starts_with("https://"));
-/// ```
-pub fn default_base_url() -> &'static str {
-    DEFAULT_BASE_URL
-}
 
 /// Builds the path and body for a Telegram send.
 pub(crate) fn telegram_request(message: &str) -> (&'static str, Value) {
@@ -139,17 +129,13 @@ impl EetcNotificationsClient {
             .send()
             .await?;
         let status = response.status();
+        let body = response.text().await.unwrap_or_default();
 
         if status.is_client_error() || status.is_server_error() {
-            let body = response.text().await.unwrap_or_default();
-            return Err(Error::Status {
-                status: status.as_u16(),
-                url,
-                body,
-            });
+            return Err(request::status_error(status.as_u16(), &url, body));
         }
 
-        Ok(serde_json::from_str(&response.text().await?)?)
+        request::parse_body(&body)
     }
 
     /// Sends a message to the EETC Telegram channel.

@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use chrono::NaiveDate;
 use polars::prelude::*;
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::strategy::Bar;
 
 pub use crate::strategy::backtesting::broker_sim::{
@@ -160,10 +160,9 @@ pub trait Strategy {
 /// # Examples
 ///
 /// ```
-/// use eetc_utils::strategy::backtesting::BacktestOutput;
-///
-/// # fn show(output: &BacktestOutput) {
-/// println!("{} trades", output.trades.len());
+/// # use eetc_utils::strategy::backtesting::BacktestOutput;
+/// # fn report(output: &BacktestOutput) -> String {
+/// format!("{} trades, {} bars", output.trades.len(), output.equity.height())
 /// # }
 /// ```
 #[derive(Debug)]
@@ -186,7 +185,7 @@ pub struct BacktestOutput {
 ///
 /// # Errors
 ///
-/// Returns [`Error::Frame`] if a result file cannot be written.
+/// Returns [`Error::Io`] if a result file cannot be written.
 ///
 /// # Examples
 ///
@@ -215,30 +214,20 @@ pub fn run_backtest(
     broker: &mut BrokerSim,
     output_dir: &Path,
 ) -> Result<BacktestOutput> {
-    std::fs::create_dir_all(output_dir)
-        .map_err(|e| Error::Frame(format!("cannot create {}: {e}", output_dir.display())))?;
+    std::fs::create_dir_all(output_dir)?;
 
-    let name = strategy.name().to_owned();
-    {
-        let mut ctx = Context::new(symbol, broker);
-        strategy.on_start(&mut ctx);
-    }
+    strategy.on_start(&mut Context::new(symbol, broker));
 
     for bar in bars {
-        {
-            let mut ctx = Context::new(symbol, broker);
-            strategy.on_data(bar, bar.date, &mut ctx);
-        }
+        strategy.on_data(bar, bar.date, &mut Context::new(symbol, broker));
         broker.mark_to_market(bar, bar.date);
     }
 
-    {
-        let mut ctx = Context::new(symbol, broker);
-        strategy.on_stop(&mut ctx);
-    }
+    strategy.on_stop(&mut Context::new(symbol, broker));
 
+    let name = strategy.name();
     let trades = broker.trades().to_vec();
-    let equity = equity_frame(broker.equity_curve())?;
+    let mut equity = equity_frame(broker.equity_curve())?;
     let navs: Vec<f64> = broker
         .equity_curve()
         .iter()
@@ -247,19 +236,18 @@ pub fn run_backtest(
     let perf = compute_perf_stats(&navs);
 
     let trades_path = output_dir.join(format!("{name}__{symbol}__trades.json"));
-    write_json(&trades_path, &serde_json::to_value(&trades)?)?;
+    write_json(&trades_path, &trades)?;
 
     let equity_path = output_dir.join(format!("{name}__{symbol}__equity.csv"));
-    write_csv(&equity_path, equity.clone())?;
+    write_csv(&equity_path, &mut equity)?;
 
     let perf_path = output_dir.join(format!("{name}__{symbol}__perf.json"));
     // An empty object, not null, so the file matches the Python one when there
     // is nothing to report.
-    let perf_value = match &perf {
-        Some(stats) => serde_json::to_value(stats)?,
-        None => serde_json::Value::Object(serde_json::Map::new()),
-    };
-    write_json(&perf_path, &perf_value)?;
+    match &perf {
+        Some(stats) => write_json(&perf_path, stats)?,
+        None => write_json(&perf_path, &serde_json::Map::new())?,
+    }
 
     Ok(BacktestOutput {
         trades,
@@ -299,21 +287,19 @@ fn equity_frame(points: &[EquityPoint]) -> Result<DataFrame> {
     ])?)
 }
 
-fn write_json(path: &Path, value: &serde_json::Value) -> Result<()> {
-    let text = serde_json::to_string_pretty(value)?;
+/// Writes `value` as pretty JSON, serialising straight to the file.
+fn write_json(path: &Path, value: &impl serde::Serialize) -> Result<()> {
+    let file = std::fs::File::create(path)?;
 
-    std::fs::write(path, text)
-        .map_err(|e| Error::Frame(format!("cannot write {}: {e}", path.display())))
+    Ok(serde_json::to_writer_pretty(file, value)?)
 }
 
-fn write_csv(path: &Path, mut frame: DataFrame) -> Result<()> {
+fn write_csv(path: &Path, frame: &mut DataFrame) -> Result<()> {
     if frame.width() == 0 {
-        return std::fs::write(path, "")
-            .map_err(|e| Error::Frame(format!("cannot write {}: {e}", path.display())));
+        return Ok(std::fs::write(path, "")?);
     }
 
-    let mut file = std::fs::File::create(path)
-        .map_err(|e| Error::Frame(format!("cannot write {}: {e}", path.display())))?;
+    let mut file = std::fs::File::create(path)?;
 
-    Ok(CsvWriter::new(&mut file).finish(&mut frame)?)
+    Ok(CsvWriter::new(&mut file).finish(frame)?)
 }

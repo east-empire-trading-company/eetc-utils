@@ -3,7 +3,7 @@
 //! These assert the request as well as the parsed result: the URL, the query
 //! parameters and the `EETC-API-Key` header. No test reaches the real hub.
 
-use eetc_utils::clients::eetc_data::spec::PRICE_BATCH_SIZE;
+use eetc_utils::clients::eetc_data::PRICE_BATCH_SIZE;
 use eetc_utils::clients::eetc_data::{
     EetcDataClient, FundamentalsQuery, OrderFilters, PriceQuery, blocking,
 };

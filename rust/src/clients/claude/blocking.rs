@@ -23,6 +23,7 @@ use crate::clients::claude::{
     ANTHROPIC_VERSION, API_KEY_ENV, DEFAULT_BASE_URL, DEFAULT_MODEL, MessageOptions, extract_text,
     message_body,
 };
+use crate::clients::request;
 use crate::error::{Error, Result};
 
 /// A blocking client for the Claude Messages API.
@@ -211,16 +212,12 @@ impl ClaudeClient {
             .json(&body)
             .send()?;
         let status = response.status();
+        let body = response.text().unwrap_or_default();
 
         if !status.is_success() {
-            let body = response.text().unwrap_or_default();
-            return Err(Error::Status {
-                status: status.as_u16(),
-                url,
-                body,
-            });
+            return Err(request::status_error(status.as_u16(), &url, body));
         }
 
-        Ok(serde_json::from_str(&response.text()?)?)
+        request::parse_body(&body)
     }
 }

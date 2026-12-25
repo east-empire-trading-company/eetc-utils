@@ -84,9 +84,10 @@ state on disk is the JSON and CSV result files a backtest writes.
 - `rust/src/finance.rs` — Kelly sizing, GARCH forecast, DCF, OHLC resampling; `optimal_leverage_kelly`
 - `rust/src/garch.rs` — GARCH(1,1) maximum likelihood, fitted with SLSQP to match `arch`; private to `finance`
 - `rust/src/frames.rs` — shared polars column readers, epoch-day conversion and week bucketing; private
+- `rust/src/stats.rs` — mean, sample and population variance, matching what pandas reports including for degenerate input; private
 - `rust/src/logging.rs` — the Cloud Logging JSON event formatter; `configure_logging`, `extract_trace_id`
 - `rust/src/clients/mod.rs` — the clients module tree
-- `rust/src/clients/request.rs` — `RequestSpec`, optional-parameter filtering and JSON-to-DataFrame shaping, shared by both client forms
+- `rust/src/clients/request.rs` — `RequestSpec`, optional-parameter filtering, status interpretation and JSON-to-DataFrame shaping, shared by all six client forms
 - `rust/src/clients/eetc_data/mod.rs` — the async `EetcDataClient`, every Data Hub read and write
 - `rust/src/clients/eetc_data/blocking.rs` — the blocking `EetcDataClient`, same API without `await`
 - `rust/src/clients/eetc_data/spec.rs` — one pure request builder per endpoint, plus the query-filter structs
@@ -97,7 +98,7 @@ state on disk is the JSON and CSV result files a backtest writes.
 - `rust/src/strategy/mod.rs` — `Bar`, the live `Strategy` contract, and `bars_from_frame`
 - `rust/src/strategy/engine.rs` — `Engine` and `AsyncEngine`: fetch bars, then run the strategy
 - `rust/src/strategy/backtesting/mod.rs` — `Context`, the backtest `Strategy` contract, and `run_backtest`, the one bar loop
-- `rust/src/strategy/backtesting/engine.rs` — `BacktestEngine` and `AsyncBacktestEngine`, delegating to the engines above
+- `rust/src/strategy/backtesting/engine.rs` — `BacktestEngine` and `AsyncBacktestEngine`, aliases for the engines above
 - `rust/src/strategy/backtesting/broker_sim.rs` — `BrokerSim`, `Trade`, `Side`, `EquityPoint`
 - `rust/src/strategy/backtesting/metrics.rs` — `compute_perf_stats`, `trades_to_pnl_series`
 - `rust/tests/common/mod.rs` — loads `testdata/vectors.json` and the float comparison the parity tests share

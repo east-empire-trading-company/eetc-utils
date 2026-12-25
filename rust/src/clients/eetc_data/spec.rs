@@ -13,7 +13,7 @@ use crate::clients::request::{RequestSpec, optional_params};
 pub const PRICE_BATCH_SIZE: usize = 500;
 
 /// The live EETC Data Hub.
-pub(crate) const DEFAULT_BASE_URL: &str = "https://eetc-data-hub-148296566920.us-east1.run.app/api";
+pub const DEFAULT_BASE_URL: &str = "https://eetc-data-hub-148296566920.us-east1.run.app/api";
 
 /// Requests for price data, one per batch of [`PRICE_BATCH_SIZE`] symbols.
 ///
@@ -23,7 +23,7 @@ pub(crate) const DEFAULT_BASE_URL: &str = "https://eetc-data-hub-148296566920.us
 pub(crate) fn price_data(base_url: &str, symbols: &[&str], query: &PriceQuery) -> Vec<RequestSpec> {
     let unique: BTreeSet<&str> = symbols.iter().copied().collect();
     let ordered: Vec<&str> = unique.into_iter().collect();
-    let shared = optional_params(&[
+    let shared = optional_params([
         ("date", query.date.map(str::to_owned)),
         ("from_date", query.from_date.map(str::to_owned)),
         ("to_date", query.to_date.map(str::to_owned)),
@@ -50,7 +50,7 @@ pub(crate) fn fundamentals_data(
         ("symbol".to_owned(), symbol.to_owned()),
         ("frequency".to_owned(), query.frequency.to_owned()),
     ];
-    params.extend(optional_params(&[
+    params.extend(optional_params([
         ("name", query.name.map(str::to_owned)),
         ("year", query.year.map(|y| y.to_string())),
     ]));
@@ -61,7 +61,7 @@ pub(crate) fn fundamentals_data(
 /// Request for macroeconomic indicator data.
 pub(crate) fn indicator_data(base_url: &str, name: &str, query: &IndicatorQuery) -> RequestSpec {
     let mut params = vec![("name".to_owned(), name.to_owned())];
-    params.extend(optional_params(&[
+    params.extend(optional_params([
         ("frequency", query.frequency.map(str::to_owned)),
         ("from_date", query.from_date.map(str::to_owned)),
         ("to_date", query.to_date.map(str::to_owned)),
@@ -79,7 +79,7 @@ pub(crate) fn indicators(base_url: &str) -> RequestSpec {
 pub(crate) fn companies(base_url: &str, index: Option<&str>) -> RequestSpec {
     RequestSpec::get(
         format!("{base_url}/companies/"),
-        optional_params(&[("index", index.map(str::to_owned))]),
+        optional_params([("index", index.map(str::to_owned))]),
     )
 }
 
@@ -182,7 +182,7 @@ pub struct OrderFilters<'a> {
 
 /// Request for order records.
 pub(crate) fn orders(base_url: &str, filters: &OrderFilters) -> RequestSpec {
-    let params = optional_params(&[
+    let params = optional_params([
         ("order_id", filters.order_id.map(str::to_owned)),
         ("asset_type", filters.asset_type.map(str::to_owned)),
         ("action", filters.action.map(str::to_owned)),
@@ -205,7 +205,7 @@ pub(crate) fn roguetrader_signals(
     date: Option<&str>,
     symbol: Option<&str>,
 ) -> RequestSpec {
-    let params = optional_params(&[
+    let params = optional_params([
         ("date", date.map(str::to_owned)),
         ("symbol", symbol.map(str::to_owned)),
     ]);

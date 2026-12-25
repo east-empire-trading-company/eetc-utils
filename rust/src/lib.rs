@@ -33,6 +33,7 @@ mod frames;
 mod garch;
 pub mod logging;
 pub mod options;
+mod stats;
 pub mod strategy;
 
 pub use crate::error::{Error, Result};

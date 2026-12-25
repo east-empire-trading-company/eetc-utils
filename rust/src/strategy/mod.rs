@@ -7,10 +7,15 @@
 //! # Examples
 //!
 //! ```
-//! use eetc_utils::strategy::Bar;
+//! use eetc_utils::strategy::backtesting::{BrokerSim, Side};
+//! use eetc_utils::strategy::{Bar, backtesting::Context};
 //!
+//! let mut broker = BrokerSim::default();
+//! let mut ctx = Context::new("SPY", &mut broker);
 //! let bar = Bar { close: 100.0, ..Bar::default() };
-//! assert_eq!(bar.close, 100.0);
+//!
+//! ctx.place_order(Side::Buy, 10.0, &bar, bar.date);
+//! assert_eq!(broker.positions().get("SPY"), Some(&10.0));
 //! ```
 
 pub mod backtesting;

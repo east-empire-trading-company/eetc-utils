@@ -5,7 +5,8 @@ use serde::Serialize;
 
 use crate::error::Result;
 use crate::finance::TRADING_DAYS_PER_YEAR;
-use crate::strategy::backtesting::{Side, Trade};
+use crate::stats;
+use crate::strategy::backtesting::Trade;
 
 /// Annualised performance of an equity curve.
 ///
@@ -66,9 +67,9 @@ pub fn compute_perf_stats(nav_series: &[f64]) -> Option<PerfStats> {
         .map(|pair| pair[1] / pair[0] - 1.0)
         .collect();
 
-    let mean = mean_of(&returns);
+    let mean = stats::mean(&returns);
     let annual_return = (1.0 + mean).powf(TRADING_DAYS_PER_YEAR) - 1.0;
-    let annual_vol = sample_std(&returns) * TRADING_DAYS_PER_YEAR.sqrt();
+    let annual_vol = stats::sample_std(&returns) * TRADING_DAYS_PER_YEAR.sqrt();
     let sharpe = if annual_vol > 0.0 {
         annual_return / annual_vol
     } else {
@@ -91,28 +92,6 @@ pub fn compute_perf_stats(nav_series: &[f64]) -> Option<PerfStats> {
         sharpe,
         max_drawdown,
     })
-}
-
-/// Mean of `values`, or `NaN` when there are none, as pandas reports it.
-fn mean_of(values: &[f64]) -> f64 {
-    if values.is_empty() {
-        return f64::NAN;
-    }
-
-    values.iter().sum::<f64>() / values.len() as f64
-}
-
-/// Standard deviation dividing by `n - 1`, as pandas' `std` does.
-fn sample_std(values: &[f64]) -> f64 {
-    if values.len() < 2 {
-        return f64::NAN;
-    }
-
-    let mean = mean_of(values);
-    let variance =
-        values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (values.len() - 1) as f64;
-
-    variance.sqrt()
 }
 
 /// Builds a running position, cash and NAV series from a list of trades.
@@ -150,10 +129,7 @@ pub fn trades_to_pnl_series(trades: &[Trade]) -> Result<DataFrame> {
     let mut position = 0.0;
     let mut cash = 0.0;
     for trade in ordered {
-        let signed_qty = match trade.side {
-            Side::Buy => trade.qty,
-            Side::Sell => -trade.qty,
-        };
+        let signed_qty = trade.side.sign() * trade.qty;
         position += signed_qty;
         cash += -trade.price * signed_qty - trade.commission;
 
@@ -176,6 +152,7 @@ pub fn trades_to_pnl_series(trades: &[Trade]) -> Result<DataFrame> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::strategy::backtesting::Side;
 
     #[test]
     fn compute_perf_stats_returns_none_for_an_empty_curve() {

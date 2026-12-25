@@ -27,7 +27,7 @@ use serde_json::Value;
 
 use crate::clients::eetc_data::{API_KEY_HEADER, spec};
 use crate::clients::request::{self, Method, RequestSpec};
-use crate::error::{Error, Result};
+use crate::error::Result;
 
 pub use crate::clients::eetc_data::spec::{
     FundamentalsQuery, IndicatorQuery, OrderFilters, PriceQuery,
@@ -117,33 +117,16 @@ impl EetcDataClient {
 
         let response = builder.header(API_KEY_HEADER, &self.api_key).send()?;
         let status = response.status().as_u16();
+        let body = response.text().unwrap_or_default();
 
-        if !spec.accepted.contains(&status) {
-            let body = response.text().unwrap_or_default();
-            return Err(Error::Status {
-                status,
-                url: spec.url.clone(),
-                body,
-            });
-        }
-
-        if response.content_length() == Some(0) {
-            return Ok(Value::Null);
-        }
-
-        let text = response.text()?;
-        if text.trim().is_empty() {
-            return Ok(Value::Null);
-        }
-
-        Ok(serde_json::from_str(&text)?)
+        request::interpret(spec, status, body)
     }
 
     /// Collects the records of every batched request in `specs`.
     fn collect_rows(&self, specs: &[RequestSpec]) -> Result<Vec<Value>> {
         let mut records = Vec::new();
         for spec in specs {
-            records.extend(request::rows(&self.send(spec)?)?);
+            records.extend(request::rows(self.send(spec)?)?);
         }
 
         Ok(records)
@@ -257,7 +240,7 @@ impl EetcDataClient {
     ) -> Result<Vec<Value>> {
         let spec = spec::fundamentals_data(&self.base_url, symbol, query);
 
-        request::rows(&self.send(&spec)?)
+        request::rows(self.send(&spec)?)
     }
 
     /// Gets macroeconomic indicator data as a DataFrame sorted by date.
@@ -311,7 +294,7 @@ impl EetcDataClient {
     ) -> Result<Vec<Value>> {
         let spec = spec::indicator_data(&self.base_url, name, query);
 
-        request::rows(&self.send(&spec)?)
+        request::rows(self.send(&spec)?)
     }
 
     /// Gets the supported macroeconomic indicators, grouped by frequency.
@@ -409,7 +392,7 @@ impl EetcDataClient {
     pub fn get_orders_as_json(&self, filters: &OrderFilters<'_>) -> Result<Vec<Value>> {
         let spec = spec::orders(&self.base_url, filters);
 
-        request::rows(&self.send(&spec)?)
+        request::rows(self.send(&spec)?)
     }
 
     /// Gets RogueTrader signals as a DataFrame.
@@ -465,7 +448,7 @@ impl EetcDataClient {
     ) -> Result<Vec<Value>> {
         let spec = spec::roguetrader_signals(&self.base_url, date, symbol);
 
-        request::rows(&self.send(&spec)?)
+        request::rows(self.send(&spec)?)
     }
 
     /// Saves one or more orders.

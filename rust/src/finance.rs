@@ -12,6 +12,7 @@
 use crate::error::{Error, Result};
 use crate::frames;
 use crate::garch;
+use crate::stats;
 
 /// Trading days per year, used to annualise daily figures.
 pub const TRADING_DAYS_PER_YEAR: f64 = 252.0;
@@ -378,7 +379,7 @@ pub fn optimal_leverage_kelly(
     let last_date = dates.iter().copied().max().unwrap_or(regime_start);
 
     // The window is the regime up to, but not including, the latest date.
-    let mut window: Vec<f64> = frames::order_by_date(&dates)
+    let window: Vec<f64> = frames::order_by_date(&dates)
         .into_iter()
         .filter(|index| regime_start <= dates[*index] && dates[*index] < last_date)
         .map(|index| closes[index])
@@ -409,16 +410,15 @@ pub fn optimal_leverage_kelly(
         }
     }
 
-    let daily_mean_return = log_returns.iter().sum::<f64>() / log_returns.len() as f64;
+    let daily_mean_return = stats::mean(&log_returns);
     let annualized_return = daily_mean_return * TRADING_DAYS_PER_YEAR;
 
     let annualized_variance = if config.use_garch {
         // Python drops the row whose log return is NaN before forecasting, so
         // the GARCH fit never sees the first close of the window.
-        window.remove(0);
-        garch_annualized_volatility(&window)?.powi(2)
+        garch_annualized_volatility(&window[1..])?.powi(2)
     } else {
-        sample_variance(&log_returns) * TRADING_DAYS_PER_YEAR
+        stats::sample_variance(&log_returns) * TRADING_DAYS_PER_YEAR
     };
 
     if annualized_variance == 0.0 || !annualized_variance.is_finite() {
@@ -439,17 +439,6 @@ pub fn optimal_leverage_kelly(
     }
 
     Ok(optimal_leverage * config.fractional_kelly_multiplier.unwrap_or(1.0))
-}
-
-/// Sample variance, dividing by `n - 1` as pandas' `var` does.
-fn sample_variance(values: &[f64]) -> f64 {
-    if values.len() < 2 {
-        return f64::NAN;
-    }
-
-    let mean = values.iter().sum::<f64>() / values.len() as f64;
-
-    values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (values.len() - 1) as f64
 }
 
 /// Calculates the performance of an asset over a time period, as a percentage.
@@ -560,49 +549,54 @@ pub fn daily_ohlc_to_weekly(df: &polars::prelude::DataFrame) -> Result<polars::p
     let closes = frames::float_column(df, "close")?;
     let volumes = frames::float_column(df, "volume")?;
 
-    let mut weeks: Vec<i32> = Vec::new();
-    let mut week_open: Vec<f64> = Vec::new();
-    let mut week_high: Vec<f64> = Vec::new();
-    let mut week_low: Vec<f64> = Vec::new();
-    let mut week_close: Vec<f64> = Vec::new();
-    let mut week_volume: Vec<f64> = Vec::new();
+    /// One aggregated week, built up as its bars are visited in date order.
+    struct Week {
+        monday: i32,
+        open: f64,
+        high: f64,
+        low: f64,
+        close: f64,
+        volume: f64,
+    }
 
-    // Rows are visited in date order, so the first and last of a run are the
-    // week's open and close.
+    let mut weeks: Vec<Week> = Vec::new();
+
     for index in frames::order_by_date(&dates) {
         let monday = frames::week_start(dates[index]);
 
-        if weeks.last() == Some(&monday) {
-            if let (Some(high), Some(low), Some(close), Some(volume)) = (
-                week_high.last_mut(),
-                week_low.last_mut(),
-                week_close.last_mut(),
-                week_volume.last_mut(),
-            ) {
-                *high = high.max(highs[index]);
-                *low = low.min(lows[index]);
-                *close = closes[index];
-                *volume += volumes[index];
+        match weeks.last_mut() {
+            // Rows arrive in date order, so the run's first bar opened the week
+            // and its latest bar closes it.
+            Some(week) if week.monday == monday => {
+                week.high = week.high.max(highs[index]);
+                week.low = week.low.min(lows[index]);
+                week.close = closes[index];
+                week.volume += volumes[index];
             }
-            continue;
+            _ => weeks.push(Week {
+                monday,
+                open: opens[index],
+                high: highs[index],
+                low: lows[index],
+                close: closes[index],
+                volume: volumes[index],
+            }),
         }
-
-        weeks.push(monday);
-        week_open.push(opens[index]);
-        week_high.push(highs[index]);
-        week_low.push(lows[index]);
-        week_close.push(closes[index]);
-        week_volume.push(volumes[index]);
     }
 
+    let column = |field: fn(&Week) -> f64| -> Vec<f64> { weeks.iter().map(field).collect() };
+
     Ok(DataFrame::new_infer_height(vec![
-        Series::new("date".into(), weeks)
-            .cast(&DataType::Date)?
-            .into(),
-        Series::new("open".into(), week_open).into(),
-        Series::new("high".into(), week_high).into(),
-        Series::new("low".into(), week_low).into(),
-        Series::new("close".into(), week_close).into(),
-        Series::new("volume".into(), week_volume).into(),
+        Series::new(
+            "date".into(),
+            weeks.iter().map(|week| week.monday).collect::<Vec<i32>>(),
+        )
+        .cast(&DataType::Date)?
+        .into(),
+        Series::new("open".into(), column(|week| week.open)).into(),
+        Series::new("high".into(), column(|week| week.high)).into(),
+        Series::new("low".into(), column(|week| week.low)).into(),
+        Series::new("close".into(), column(|week| week.close)).into(),
+        Series::new("volume".into(), column(|week| week.volume)).into(),
     ])?)
 }
