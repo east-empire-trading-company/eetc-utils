@@ -45,57 +45,45 @@
       "Bash(make reformat_code)"
     ],
     "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)",
       "Edit(./.env)",
       "Edit(./.env.*)",
-      "Read(./secrets/**)",
+      "Edit(./.pypirc)",
+      "Edit(./secrets/**)",
+      "Edit(~/.aws/**)",
+      "Edit(~/.cargo/credentials.toml)",
+      "Edit(~/.claude.json)",
+      "Edit(~/.claude/.credentials.json)",
+      "Edit(~/.config/gcloud/**)",
+      "Edit(~/.config/gh/**)",
+      "Edit(~/.docker/config.json)",
+      "Edit(~/.gnupg/**)",
+      "Edit(~/.netrc)",
+      "Edit(~/.npmrc)",
+      "Edit(~/.pypirc)",
+      "Edit(~/.ssh/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
       "Read(./.pypirc)",
-      "Edit(./.pypirc)"
+      "Read(./secrets/**)",
+      "Read(~/.aws)",
+      "Read(~/.aws/**)",
+      "Read(~/.cargo/credentials.toml)",
+      "Read(~/.claude.json)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.config/gcloud)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.config/gh)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.gnupg)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.netrc)",
+      "Read(~/.npmrc)",
+      "Read(~/.pypirc)",
+      "Read(~/.ssh)",
+      "Read(~/.ssh/**)"
     ],
     "defaultMode": "default"
-  },
-  "sandbox": {
-    "enabled": true,
-    "autoAllowBashIfSandboxed": false,
-    "allowUnsandboxedCommands": false,
-    "excludedCommands": [
-      "docker *",
-      "git push *",
-      "git fetch *",
-      "git pull *"
-    ],
-    "filesystem": {
-      "denyRead": [
-        "./.env",
-        "./.env.*",
-        "./secrets",
-        "./.pypirc",
-        "~/.ssh",
-        "~/.aws",
-        "~/.gnupg",
-        "~/.netrc",
-        "~/.pypirc",
-        "~/.cargo/credentials.toml",
-        "~/.docker/config.json"
-      ]
-    },
-    "network": {
-      "allowLocalBinding": true,
-      "allowedDomains": [
-        "pypi.org",
-        "files.pythonhosted.org",
-        "crates.io",
-        "index.crates.io",
-        "static.crates.io",
-        "static.rust-lang.org",
-        "registry.npmjs.org",
-        "proxy.golang.org",
-        "sum.golang.org",
-        "github.com",
-        "*.githubusercontent.com"
-      ]
-    }
   },
   "extraKnownMarketplaces": {
     "anorak": {
