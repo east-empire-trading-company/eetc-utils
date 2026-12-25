@@ -21,7 +21,6 @@ class Strategy(ABC):
         Data fetching, pre-processing, pre-market calculations, model
         training/initialization etc.
         """
-        pass
 
     @abstractmethod
     def on_data(self, data: dict | pd.DataFrame):
@@ -31,7 +30,6 @@ class Strategy(ABC):
 
         :param data: Input data (bar, tick, other.)
         """
-        pass
 
     @abstractmethod
     def on_stop(self):
@@ -39,7 +37,6 @@ class Strategy(ABC):
 
         Clean up connections, close positions, post-process, save data, etc.
         """
-        pass
 
     @abstractmethod
     def run(self):
@@ -57,4 +54,3 @@ class Strategy(ABC):
             finally:
                 self.on_stop()
         """
-        pass

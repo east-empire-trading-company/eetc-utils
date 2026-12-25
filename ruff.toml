@@ -40,7 +40,8 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
-"src/python/tests/**" =["S101", "D100", "D101", "D102", "D103", "D104"]
+# Tests raise inside try on purpose (TRY301) to get a real traceback.
+"src/python/tests/**" = ["S101", "D100", "D101", "D102", "D103", "D104", "TRY301"]
 # A generator script reports what it wrote on stdout; that is its interface.
 "scripts/**" = ["T201"]
 
