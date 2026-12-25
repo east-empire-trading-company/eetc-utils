@@ -124,6 +124,7 @@ state on disk is the JSON and CSV result files a backtest writes.
 - `src/python/tests/clients/test_eetc_data.py` — every Data Hub method, with `requests.get` / `requests.post` patched
 - `src/python/tests/clients/test_eetc_notifications.py` — the three send methods, with `requests.post` patched
 - `src/python/tests/clients/test_claude.py` — message building and text extraction, with the SDK patched
+- `src/python/tests/test_versions.py` — asserts `pyproject.toml` and `Cargo.toml` carry the same version
 - `src/python/tests/test_vectors.py` — asserts the Python implementation against `testdata/vectors.json`, the same file the Rust suite uses
 
 ## Architecture
