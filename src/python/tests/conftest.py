@@ -1,6 +1,7 @@
 import json
 import logging
 import pathlib
+import socket
 
 import pandas as pd
 import pytest
@@ -8,6 +9,16 @@ import pytest
 from eetc_utils.clients.claude import ClaudeClient
 from eetc_utils.clients.eetc_data import EETCDataClient
 from eetc_utils.clients.eetc_notifications import EETCNotificationsClient
+
+
+@pytest.fixture(autouse=True)
+def block_network(monkeypatch):
+    """Fail any test that opens a real network connection."""
+
+    def refuse(*args, **kwargs):
+        raise RuntimeError("Tests must run offline: mock the HTTP client or SDK.")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
 
 
 @pytest.fixture
