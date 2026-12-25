@@ -1,6 +1,6 @@
 """HTTP client for the EETC Notifications Manager: Telegram, X and email."""
 
-from typing import Any
+from typing import Any, cast
 
 import requests
 
@@ -48,7 +48,7 @@ class EETCNotificationsClient:
         )
         response.raise_for_status()
 
-        return response.json()
+        return cast(dict[str, Any], response.json())
 
     def send_message_to_telegram(self, msg: str) -> dict[str, Any]:
         """Send a message to the EETC Telegram channel.

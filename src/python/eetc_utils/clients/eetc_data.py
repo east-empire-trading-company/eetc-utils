@@ -126,7 +126,7 @@ class EETCDataClient:
         :raises requests.HTTPError: If the API request fails.
         """
         url = f"{self.base_url}/fundamentals/?symbol={symbol}&frequency={frequency}"
-        params = {}
+        params: dict[str, Any] = {}
 
         # add optional query params
         if name:
@@ -139,7 +139,7 @@ class EETCDataClient:
         response = self._send_http_request(url, params)
 
         # process and return response data
-        response_data = response.json()
+        response_data: list[dict] = response.json()
 
         if as_json:
             return response_data
@@ -188,7 +188,7 @@ class EETCDataClient:
         response = self._send_http_request(url, params)
 
         # process and return response data
-        response_data = response.json()
+        response_data: list[dict] = response.json()
 
         if as_json:
             return response_data

@@ -1,9 +1,9 @@
 """Thin client for sending prompts to the Claude API."""
 
-from typing import Any
+from typing import Any, cast
 
 import anthropic
-from anthropic.types import Message
+from anthropic.types import Message, MessageParam
 
 DEFAULT_MODEL = "claude-sonnet-5"
 DEFAULT_MAX_TOKENS = 4096
@@ -76,10 +76,10 @@ class ClaudeClient:
         if system is not None:
             request_kwargs["system"] = system
 
-        response = self.client.messages.create(
+        response: Message = self.client.messages.create(
             model=model or self.model,
             max_tokens=max_tokens,
-            messages=conversation,
+            messages=cast(list[MessageParam], conversation),
             **request_kwargs,
         )
 

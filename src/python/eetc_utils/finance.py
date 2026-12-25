@@ -33,7 +33,7 @@ def garch_annualized_volatility(df: pd.DataFrame) -> float:
 
     # compute the annualized volatility forecast
     volatility_forecast = np.sqrt(variance_forecast)
-    return volatility_forecast * np.sqrt(252) / 100
+    return float(volatility_forecast * np.sqrt(252) / 100)
 
 
 def calculate_optimal_leverage_kelly(
@@ -208,8 +208,9 @@ def performance_over_time(
     :return: Performance as a percentage (e.g., 25.5 for 25.5%
         gain, -10.2 for 10.2% loss).
     """
-    df = price_data[start_date:end_date]
-    return (df["close"].iloc[-1] / df["close"].iloc[0]) * 100 - 100
+    # pandas-stubs reject date-string slices, which pandas supports.
+    df = price_data[start_date:end_date]  # type: ignore[misc]
+    return float((df["close"].iloc[-1] / df["close"].iloc[0]) * 100 - 100)
 
 
 def beta_to_discount_rate(beta: float | None) -> float:
@@ -287,13 +288,13 @@ def intrinsic_value_using_dcf(
         perpetual_growth_rate = 1.02
 
     # sum of present value of cash over the next n years
-    present_value_of_cash_flow_total = 0
+    present_value_of_cash_flow_total = 0.0
 
     # cash flow of the current year based on growth and discount rates
     projected_cash_flow = cash_flow
 
     # discount rate over next n years
-    discount_rate_total = 1
+    discount_rate_total = 1.0
 
     # next n years
     n = growth_years
@@ -336,7 +337,8 @@ def convert_daily_ohlc_data_to_weekly(df: pd.DataFrame) -> pd.DataFrame:
         "close": "last",
         "volume": "sum",
     }
-    df = df.resample("W").apply(logic)
+    df = df.resample("W").apply(logic)  # type: ignore[arg-type]  # stubs omit dict
     # set the index to the beginning of the week
-    df.index = df.index - pd.tseries.frequencies.to_offset("6D")
+    df.index = df.index - pd.tseries.frequencies.to_offset("6D")  # type: ignore[operator]
+
     return df.sort_values(by=["date"])

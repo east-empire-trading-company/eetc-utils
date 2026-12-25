@@ -1,6 +1,7 @@
 """Black-Scholes pricing, GEX, IV conversion and strike ranges."""
 
 import math
+from typing import cast
 
 
 def find_strikes_in_range(range_length_perc: float, price: float) -> list[int]:
@@ -69,7 +70,7 @@ def calculate_underlying_iv_from_option_iv(
 
 
 # The uppercase names below are public API and standard notation, so they stay.
-def GEX(oi, gamma) -> float:  # noqa: N802
+def GEX(oi: float, gamma: float) -> float:  # noqa: N802
     """Calculate GEX for a specific Option contract.
 
     :param oi: Open Interest in Specific Strike.
@@ -129,7 +130,7 @@ def D1(x: float, iv: float, t: float, f: float) -> float:  # noqa: N802
     :param f: Forward price of the underlying.
     :return: d1 of Black-Scholes.
     """
-    return (math.log(f / x) + ((pow(iv, 2) * t) / 2)) / (pow(t, 0.5) * iv)
+    return cast(float, (math.log(f / x) + ((pow(iv, 2) * t) / 2)) / (pow(t, 0.5) * iv))
 
 
 def D2(d1: float, iv: float, t: float) -> float:  # noqa: N802
@@ -140,4 +141,4 @@ def D2(d1: float, iv: float, t: float) -> float:  # noqa: N802
     :param t: Time to expiration in years.
     :return: d2 of Black-Scholes.
     """
-    return d1 - (iv * pow(t, 0.5))
+    return cast(float, d1 - (iv * pow(t, 0.5)))
