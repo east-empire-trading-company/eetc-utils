@@ -39,6 +39,8 @@ ignore = [
 
 [lint.per-file-ignores]
 "tests/**" = ["S101", "D100", "D101", "D102", "D103", "D104"]
+# A generator script reports what it wrote on stdout; that is its interface.
+"scripts/**" = ["T201"]
 
 [lint.pydocstyle]
 convention = "google"

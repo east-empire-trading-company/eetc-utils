@@ -1,0 +1,35 @@
+[package]
+name = "eetc-utils"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "EETC Utils Library: quantitative finance, options and EETC platform clients"
+authors = [
+    "East Empire Trading Company <eastempiretradingcompany2019@gmail.com>",
+    "Stefan Delic <einfach.jung1@gmail.com>",
+    "Milos Dovedan <dovedanmilosh@gmail.com>",
+]
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/east-empire-trading-company/eetc-utils"
+homepage = "https://github.com/east-empire-trading-company/eetc-utils"
+keywords = ["finance", "options", "trading", "black-scholes", "garch"]
+categories = ["finance", "api-bindings"]
+
+[lib]
+name = "eetc_utils"
+path = "src/lib.rs"
+
+[dependencies]
+thiserror = "2.0.24"
+
+[dev-dependencies]
+approx = "0.7.2"
+serde_json = "1.0.157"
+
+[lints.clippy]
+# The crate is a numerical library: these fire constantly on formula code and
+# say nothing useful about it.
+cast_precision_loss = "allow"
+cast_possible_truncation = "allow"
+must_use_candidate = "allow"
