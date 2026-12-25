@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 import anthropic
 import pytest
 
-from src.eetc_utils.clients.claude import DEFAULT_MODEL, ClaudeClient
+from eetc_utils.clients.claude import DEFAULT_MODEL, ClaudeClient
 
 
 @pytest.fixture

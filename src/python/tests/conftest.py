@@ -5,9 +5,9 @@ import pathlib
 import pytest
 import pandas as pd
 
-from src.eetc_utils.clients.claude import ClaudeClient
-from src.eetc_utils.clients.eetc_data import EETCDataClient
-from src.eetc_utils.clients.eetc_notifications import EETCNotificationsClient
+from eetc_utils.clients.claude import ClaudeClient
+from eetc_utils.clients.eetc_data import EETCDataClient
+from eetc_utils.clients.eetc_notifications import EETCNotificationsClient
 
 
 @pytest.fixture
@@ -316,6 +316,6 @@ def test_vectors():
 
     :return: Dictionary mapping function name to its list of recorded cases.
     """
-    path = pathlib.Path(__file__).resolve().parent.parent / "testdata" / "vectors.json"
+    path = pathlib.Path(__file__).resolve().parents[3] / "testdata" / "vectors.json"
     with open(path) as f:
         return json.load(f)

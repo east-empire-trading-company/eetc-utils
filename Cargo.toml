@@ -10,15 +10,34 @@ authors = [
     "Milos Dovedan <dovedanmilosh@gmail.com>",
 ]
 license = "MIT"
-readme = "README.md"
+readme = "src/rust/README.md"
 repository = "https://github.com/east-empire-trading-company/eetc-utils"
 homepage = "https://github.com/east-empire-trading-company/eetc-utils"
 keywords = ["finance", "options", "trading", "black-scholes", "garch"]
 categories = ["finance", "api-bindings"]
+# The manifest sits at the repo root, beside the Python package; ship only the crate.
+include = ["src/rust/**"]
 
 [lib]
 name = "eetc_utils"
-path = "src/lib.rs"
+path = "src/rust/lib.rs"
+
+# Cargo only discovers tests/ next to the manifest, so each test is listed.
+[[test]]
+name = "vectors"
+path = "src/rust/tests/vectors.rs"
+
+[[test]]
+name = "clients_eetc_data"
+path = "src/rust/tests/clients_eetc_data.rs"
+
+[[test]]
+name = "clients_notifications_and_claude"
+path = "src/rust/tests/clients_notifications_and_claude.rs"
+
+[[test]]
+name = "strategy"
+path = "src/rust/tests/strategy.rs"
 
 [dependencies]
 chrono = { version = "0.4.46", features = ["serde"] }

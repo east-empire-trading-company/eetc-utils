@@ -2,7 +2,7 @@
 //!
 //! Writes one JSON object per line on stdout, following the EETC logging
 //! standard (see `docs/logging.md`), which this implements for Rust the way
-//! `src/eetc_utils/logging.py` implements it for Python. Projects keep using
+//! `src/python/eetc_utils/logging.py` implements it for Python. Projects keep using
 //! the `tracing` macros; this module only provides the setup, plus a helper for
 //! reading trace IDs.
 //!
@@ -451,8 +451,6 @@ mod tests {
     #[test]
     fn json_log_lines_match_the_python_implementation() {
         let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .expect("crate lives in rust/")
             .join("testdata")
             .join("vectors.json");
         let raw = std::fs::read_to_string(path).expect("vectors.json is readable");

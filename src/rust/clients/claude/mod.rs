@@ -34,7 +34,7 @@ use crate::error::{Error, Result};
 /// The default model, matching the Python library's `DEFAULT_MODEL`.
 ///
 /// Both halves of `eetc-utils` must call the same model to stay comparable, so
-/// this tracks `src/eetc_utils/clients/claude.py` rather than the newest model.
+/// this tracks `src/python/eetc_utils/clients/claude.py` rather than the newest model.
 pub const DEFAULT_MODEL: &str = "claude-sonnet-5";
 
 /// The default output cap, matching the Python library.

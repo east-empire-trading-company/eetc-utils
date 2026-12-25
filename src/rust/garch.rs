@@ -4,7 +4,7 @@
 //! a constant-mean GARCH(1,1) with normal errors. The initialisations matter
 //! more than the optimiser for matching it, so the backcast, the variance
 //! bounds and the starting-value grid search all follow `arch` exactly. See
-//! `garch_annualized_volatility` in `src/eetc_utils/finance.py` for the Python
+//! `garch_annualized_volatility` in `src/python/eetc_utils/finance.py` for the Python
 //! side, and `testdata/vectors.json` for the parity vectors.
 //!
 //! The optimiser matters as much as the model: the likelihood is multimodal and
@@ -479,8 +479,6 @@ mod tests {
     /// Returns (name, closes, expected params, expected loglikelihood) per case.
     fn garch_cases() -> Vec<(String, Vec<f64>, [f64; 4], f64)> {
         let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .expect("crate lives in rust/")
             .join("testdata")
             .join("vectors.json");
         let raw = std::fs::read_to_string(path).expect("vectors.json is readable");

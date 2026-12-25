@@ -3,8 +3,8 @@ import logging
 import pandas as pd
 import pytest
 
-from src.eetc_utils import finance, options
-from src.eetc_utils.logging import JSONFormatter
+from eetc_utils import finance, options
+from eetc_utils.logging import JSONFormatter
 
 # Both sides evaluate the same formulas in IEEE 754 doubles, so anything beyond
 # rounding noise means the implementations have genuinely diverged.

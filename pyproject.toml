@@ -46,15 +46,19 @@ dev = [
     "ruff>=0.14.0,<1.0.0",
 ]
 
+[tool.uv.build-backend]
+module-root = "src/python"
+
 [tool.pytest.ini_options]
-# Floor is today's measured coverage; src/eetc_utils/strategy/ is untested.
-addopts = "--cov=src/eetc_utils --cov-report=term-missing --cov-fail-under=65"
+testpaths = ["src/python/tests"]
+# Floor is today's measured coverage; src/python/eetc_utils/strategy/ is untested.
+addopts = "--cov=src/python/eetc_utils --cov-report=term-missing --cov-fail-under=65"
 
 [tool.mypy]
 python_version = "3.14"
-files = ["src"]
-# src layout: without this mypy sees each file as both eetc_utils.* and src.eetc_utils.*
-mypy_path = "src"
+files = ["src/python/eetc_utils"]
+# without this mypy sees each file as both eetc_utils.* and src.python.eetc_utils.*
+mypy_path = "src/python"
 warn_unused_ignores = true
 warn_return_any = true
 warn_redundant_casts = true

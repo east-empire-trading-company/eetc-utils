@@ -85,13 +85,13 @@ holds the upload tokens and is never read or printed.
 
 | File | Purpose |
 |------|---------|
-| `src/eetc_utils/clients/eetc_data.py` | the biggest file and the one most features touch: every EETC Data Hub read and write |
-| `src/eetc_utils/finance.py` | Kelly sizing, GARCH volatility, DCF — the core math |
-| `src/eetc_utils/options.py` | Black-Scholes, GEX, IV conversion |
-| `src/eetc_utils/logging.py` | `configure_logging()` and the Cloud Logging JSON formatter |
-| `tests/conftest.py` | every fixture; add new mock payloads here, not in the test file |
+| `src/python/eetc_utils/clients/eetc_data.py` | the biggest file and the one most features touch: every EETC Data Hub read and write |
+| `src/python/eetc_utils/finance.py` | Kelly sizing, GARCH volatility, DCF — the core math |
+| `src/python/eetc_utils/options.py` | Black-Scholes, GEX, IV conversion |
+| `src/python/eetc_utils/logging.py` | `configure_logging()` and the Cloud Logging JSON formatter |
+| `src/python/tests/conftest.py` | every fixture; add new mock payloads here, not in the test file |
 | `pyproject.toml` | version to bump on release, deps, `uv_build` backend |
-| `Makefile` | sync, upgrade, reformat and the two publish targets |
+| `Makefile` | sync, upgrade, reformat, lint, test, build and publish targets for both halves |
 | `README.md` | the public API documentation; update it whenever the API changes |
 | `.pypirc` | PyPI upload tokens (secrets — DO NOT READ) |
 
@@ -100,8 +100,8 @@ holds the upload tokens and is never read or printed.
 ```bash
 uv sync                           # install deps (= make install-python-requirements)
 uv run pytest                     # run all tests
-uv run pytest tests/test_finance.py          # run one test file
-uv run pytest tests/clients/test_eetc_data.py::test_name   # run one test
+uv run pytest src/python/tests/test_finance.py          # run one test file
+uv run pytest src/python/tests/clients/test_eetc_data.py::test_name   # run one test
 make reformat-python              # ruff format over the repo
 make update-python-requirements   # uv lock --upgrade && uv sync
 uv run ruff check .                # lint (ruff.toml)
@@ -109,17 +109,18 @@ uv run ruff format .              # format (replaces black)
 bash .claude/skills/codebase-overview/check-index.sh   # File Index is complete
 ```
 
-Tests and `conftest.py` import through `src.eetc_utils...`, so pytest must run
-from the repo root.
+Tests import `eetc_utils` directly, as callers do; `uv sync` installs it
+editable from `src/python/`. All manifests sit at the root, so run `uv` and
+`cargo` from there.
 
 ## Testing
 
-- Mock: `src.eetc_utils.clients.eetc_data.requests.get` / `.requests.post`,
-  `src.eetc_utils.clients.eetc_notifications.requests.post`, the `anthropic`
-  SDK in `src.eetc_utils.clients.claude`, and
-  `src.eetc_utils.finance.arch_model`. No test may make a real network call or
+- Mock: `eetc_utils.clients.eetc_data.requests.get` / `.requests.post`,
+  `eetc_utils.clients.eetc_notifications.requests.post`, the `anthropic`
+  SDK in `eetc_utils.clients.claude`, and
+  `eetc_utils.finance.arch_model`. No test may make a real network call or
   fit a real GARCH model.
-- Fixtures go in `tests/conftest.py`. Client fixtures use the dummy
+- Fixtures go in `src/python/tests/conftest.py`. Client fixtures use the dummy
   `api_key` fixture; never a real key.
 - A test that calls `configure_logging()` must request the
   `restore_root_logger` fixture — it mutates the root logger process-wide.

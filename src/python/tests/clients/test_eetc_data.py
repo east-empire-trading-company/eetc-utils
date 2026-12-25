@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 import pandas as pd
 from requests import HTTPError
 
-from src.eetc_utils.clients.eetc_data import EETCDataClient
+from eetc_utils.clients.eetc_data import EETCDataClient
 
 
 # ai-generated
@@ -20,7 +20,7 @@ def test_client_initialization(api_key):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.get")
+@patch("eetc_utils.clients.eetc_data.requests.get")
 def test_send_http_request_success(mock_get, data_client):
     # given
     mock_response = Mock()
@@ -43,7 +43,7 @@ def test_send_http_request_success(mock_get, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.get")
+@patch("eetc_utils.clients.eetc_data.requests.get")
 def test_send_http_request_error(mock_get, data_client):
     # given
     mock_response = Mock()
@@ -154,7 +154,7 @@ def test_get_price_data_batches_sorted_symbols(mock_send, data_client):
     expected_url = f"{data_client.base_url}/price/"
 
     # when
-    with patch("src.eetc_utils.clients.eetc_data.PRICE_BATCH_SIZE", 2):
+    with patch("eetc_utils.clients.eetc_data.PRICE_BATCH_SIZE", 2):
         result = data_client.get_price_data(
             ["TSLA", "MSFT", "AAPL", "MSFT"], from_date="2024-01-01"
         )
@@ -455,7 +455,7 @@ def test_get_orders_with_all_filters(mock_send, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_orders_success(mock_post, data_client):
     # given
     mock_response = Mock()
@@ -492,7 +492,7 @@ def test_save_orders_success(mock_post, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_orders_error(mock_post, data_client):
     # given
     mock_response = Mock()
@@ -578,7 +578,7 @@ def test_get_roguetrader_signals_with_all_filters(mock_send, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_roguetrader_signals_success(mock_post, data_client):
     # given
     mock_response = Mock()
@@ -623,7 +623,7 @@ def test_save_roguetrader_signals_success(mock_post, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_roguetrader_signals_error(mock_post, data_client):
     # given
     mock_response = Mock()
@@ -638,7 +638,7 @@ def test_save_roguetrader_signals_error(mock_post, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_realtime_bars_success(mock_post, data_client):
     # given two bars with a missing interval between them
     mock_response = Mock()
@@ -686,7 +686,7 @@ def test_save_realtime_bars_success(mock_post, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_realtime_bars_error(mock_post, data_client):
     # given
     mock_response = Mock()
@@ -713,7 +713,7 @@ def test_save_realtime_bars_error(mock_post, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_touch_events_success(mock_post, data_client):
     # given a traded touch with one forward sample and a blocked one
     mock_response = Mock()
@@ -774,7 +774,7 @@ def test_save_touch_events_success(mock_post, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_touch_events_error(mock_post, data_client):
     # given
     mock_response = Mock()
@@ -801,7 +801,7 @@ def test_save_touch_events_error(mock_post, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_gex_snapshots_success(mock_post, data_client):
     # given two snapshots a minute apart, one with two zero-gamma crossings
     mock_response = Mock()
@@ -856,7 +856,7 @@ def test_save_gex_snapshots_success(mock_post, data_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_data.requests.post")
+@patch("eetc_utils.clients.eetc_data.requests.post")
 def test_save_gex_snapshots_error(mock_post, data_client):
     # given
     mock_response = Mock()

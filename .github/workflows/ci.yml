@@ -40,14 +40,12 @@ jobs:
           components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust
 
       - name: Check formatting
-        run: cargo fmt --manifest-path rust/Cargo.toml --check
+        run: cargo fmt --check
 
       - name: Lint
-        run: cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test --manifest-path rust/Cargo.toml
+        run: cargo test

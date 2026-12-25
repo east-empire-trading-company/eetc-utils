@@ -12,7 +12,7 @@ repository and published separately: `pip install eetc-utils` stays pure Python
 with no compiler needed, and `cargo add eetc-utils` is pure Rust. Shared test
 vectors in `testdata/vectors.json` are asserted by both test suites, so the two
 cannot drift apart unnoticed. Rust specifics, including every place the two APIs
-differ on purpose, are in [`rust/README.md`](rust/README.md).
+differ on purpose, are in [`src/rust/README.md`](src/rust/README.md).
 
 ## Features
 
@@ -273,7 +273,7 @@ trace IDs.
 ### Module Structure
 
 ```
-src/eetc_utils/
+src/python/eetc_utils/
 ├── finance.py              # Quantitative finance utilities
 ├── options.py              # Options pricing and Greeks
 ├── logging.py              # Structured logging for Google Cloud Logging
@@ -362,14 +362,11 @@ make reformat-python  # Uses ruff format for consistent code style
 ### Testing
 
 ```bash
-# Run all tests
-python -m pytest tests/
+# Run all tests, with coverage
+make test-python
 
 # Run specific test file
-python -m pytest tests/test_financials.py
-
-# Run with coverage
-python -m pytest tests/ --cov=src/eetc_utils
+uv run pytest src/python/tests/test_finance.py
 ```
 
 ### Publishing to PyPI
@@ -410,7 +407,7 @@ To generate API tokens:
 
 2. Build the package:
    ```bash
-   uv build
+   make build-python
    ```
 
 3. Test on PyPI Test:
@@ -427,8 +424,8 @@ The Makefile commands automatically read credentials from `.pypirc` and pass the
 
 ## Rust
 
-The Rust crate lives in [`rust/`](rust/) and covers every module the Python
-package does. See [`rust/README.md`](rust/README.md) for the full module list
+The Rust crate lives in [`src/rust/`](src/rust/) and covers every module the Python
+package does. See [`src/rust/README.md`](src/rust/README.md) for the full module list
 and the differences table.
 
 ```rust
@@ -472,7 +469,7 @@ let prices = blocking::EetcDataClient::new(api_key)
 Running the Rust test suite, from the repository root:
 
 ```bash
-make test-rust      # cargo test --manifest-path rust/Cargo.toml
+make test-rust      # cargo test
 make lint-rust      # clippy, warnings denied
 make reformat-rust  # cargo fmt
 ```

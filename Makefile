@@ -1,4 +1,4 @@
-# --- Python package (src/) ---
+# --- Python package (src/python/) ---
 
 install-python-requirements:
 	uv sync
@@ -17,38 +17,42 @@ lint-python:
 test-python:
 	uv run pytest
 
-publish-package-on-pypi-test:
+build-python:
 	rm -rf dist
 	uv build
+
+publish-package-on-pypi-test: build-python
 	UV_PUBLISH_TOKEN=$$(grep -A 3 "\[testpypi\]" .pypirc | grep "password" | awk '{print $$3}') uv publish --index testpypi
 
-publish-package-on-pypi:
-	rm -rf dist
-	uv build
+publish-package-on-pypi: build-python
 	UV_PUBLISH_TOKEN=$$(grep -A 3 "\[pypi\]" .pypirc | grep "password" | awk '{print $$3}') uv publish
 
-# --- Rust crate (rust/) ---
+# --- Rust crate (src/rust/) ---
 
 install-rust-requirements:
-	cargo fetch --manifest-path rust/Cargo.toml
+	cargo fetch
 
 update-rust-requirements:
-	cargo update --manifest-path rust/Cargo.toml
+	cargo update
 
 reformat-rust:
-	cargo fmt --manifest-path rust/Cargo.toml
+	cargo fmt
 
 lint-rust:
-	cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
+	cargo clippy --all-targets -- -D warnings
 
 test-rust:
-	cargo test --manifest-path rust/Cargo.toml
+	cargo test
+
+# Builds the .crate that publishing would upload into target/package/; uploads nothing.
+build-rust:
+	cargo package --allow-dirty
 
 publish-crate-on-crates-io-test:
-	cargo publish --manifest-path rust/Cargo.toml --dry-run
+	cargo publish --dry-run
 
 publish-crate-on-crates-io:
-	cargo publish --manifest-path rust/Cargo.toml
+	cargo publish
 
 # --- General ---
 

@@ -2,7 +2,7 @@ import pytest
 from unittest.mock import Mock, patch
 from requests import HTTPError
 
-from src.eetc_utils.clients.eetc_notifications import EETCNotificationsClient
+from eetc_utils.clients.eetc_notifications import EETCNotificationsClient
 
 
 # ai-generated
@@ -21,7 +21,7 @@ def test_client_initialization(api_key):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_notifications.requests.post")
+@patch("eetc_utils.clients.eetc_notifications.requests.post")
 def test_send_message_to_telegram_success(mock_post, notifications_client):
     # given
     mock_response = Mock()
@@ -43,7 +43,7 @@ def test_send_message_to_telegram_success(mock_post, notifications_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_notifications.requests.post")
+@patch("eetc_utils.clients.eetc_notifications.requests.post")
 def test_send_message_to_telegram_error(mock_post, notifications_client):
     # given
     mock_response = Mock()
@@ -58,7 +58,7 @@ def test_send_message_to_telegram_error(mock_post, notifications_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_notifications.requests.post")
+@patch("eetc_utils.clients.eetc_notifications.requests.post")
 def test_send_post_on_x_success(mock_post, notifications_client):
     # given
     mock_response = Mock()
@@ -83,7 +83,7 @@ def test_send_post_on_x_success(mock_post, notifications_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_notifications.requests.post")
+@patch("eetc_utils.clients.eetc_notifications.requests.post")
 def test_send_post_on_x_error(mock_post, notifications_client):
     # given
     mock_response = Mock()
@@ -98,7 +98,7 @@ def test_send_post_on_x_error(mock_post, notifications_client):
 
 
 # ai-generated
-@patch("src.eetc_utils.clients.eetc_notifications.requests.post")
+@patch("eetc_utils.clients.eetc_notifications.requests.post")
 def test_send_post_on_x_server_error(mock_post, notifications_client):
     # given
     mock_response = Mock()
@@ -112,7 +112,7 @@ def test_send_post_on_x_server_error(mock_post, notifications_client):
         notifications_client.send_post_on_x(message)
 
 
-@patch("src.eetc_utils.clients.eetc_notifications.requests.post")
+@patch("eetc_utils.clients.eetc_notifications.requests.post")
 def test_send_email_success(mock_post, notifications_client):
     # given
     mock_response = Mock()
@@ -133,7 +133,7 @@ def test_send_email_success(mock_post, notifications_client):
     )
 
 
-@patch("src.eetc_utils.clients.eetc_notifications.requests.post")
+@patch("eetc_utils.clients.eetc_notifications.requests.post")
 def test_send_email_error(mock_post, notifications_client):
     # given
     mock_response = Mock()
@@ -147,7 +147,7 @@ def test_send_email_error(mock_post, notifications_client):
         notifications_client.send_email(**payload)
 
 
-@patch("src.eetc_utils.clients.eetc_notifications.requests.post")
+@patch("eetc_utils.clients.eetc_notifications.requests.post")
 def test_send_email_server_error(mock_post, notifications_client):
     # given
     mock_response = Mock()

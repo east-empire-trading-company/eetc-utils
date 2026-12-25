@@ -3,7 +3,7 @@ import pytest
 import pandas as pd
 from unittest.mock import patch, Mock
 
-from src.eetc_utils.finance import (
+from eetc_utils.finance import (
     compound_interest,
     beta_to_discount_rate,
     intrinsic_value_using_dcf,
@@ -118,7 +118,7 @@ def test_convert_daily_ohlc_data_to_weekly(sample_daily_ohlc_for_weekly_conversi
 
 
 # ai-generated
-@patch("src.eetc_utils.finance.arch_model")
+@patch("eetc_utils.finance.arch_model")
 def test_garch_annualized_volatility_returns_positive_float(mock_arch_model):
     # given
     df = pd.DataFrame(

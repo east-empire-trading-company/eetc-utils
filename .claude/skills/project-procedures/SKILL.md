@@ -12,7 +12,7 @@ description: >
 ## Add a method to the EETC Data Hub client
 
 1. Add the method to `EETCDataClient` in
-   `src/eetc_utils/clients/eetc_data.py`, next to the ones that hit the same
+   `src/python/eetc_utils/clients/eetc_data.py`, next to the ones that hit the same
    kind of endpoint. Build the URL from `self.base_url`; never hardcode the
    host.
 2. Route the call through `self._send_http_request()` for a read. For a write,
@@ -20,10 +20,10 @@ description: >
    `EETC-API-Key` header, and chunk a list payload by `PRICE_BATCH_SIZE`.
 3. Write the docstring in the file's existing style: `:param:` / `:return:` /
    `:raises:` lines, plus an `Example:` doctest line on public methods.
-4. Add a fixture with a realistic payload to `tests/conftest.py` if the shape
+4. Add a fixture with a realistic payload to `src/python/tests/conftest.py` if the shape
    is new, following the `mock_*_data` naming.
-5. Add tests to `tests/clients/test_eetc_data.py`, patching
-   `src.eetc_utils.clients.eetc_data.requests.get` or `.requests.post`. Cover
+5. Add tests to `src/python/tests/clients/test_eetc_data.py`, patching
+   `eetc_utils.clients.eetc_data.requests.get` or `.requests.post`. Cover
    the success path, the parameters actually sent, and the `HTTPError` on a
    non-200.
 6. Document the method under **API Clients** in `README.md` with a runnable
@@ -42,7 +42,7 @@ description: >
    `.claude/skills/codebase-overview/SKILL.md` if it changes logging, or to the
    concept it belongs to.
 4. Add a test that sets it with `monkeypatch.setenv` and asserts the behaviour
-   change, as `tests/test_logging.py` does for `LOG_FORMAT` and `LOG_LEVEL`.
+   change, as `src/python/tests/test_logging.py` does for `LOG_FORMAT` and `LOG_LEVEL`.
 5. Never commit a value: `.pypirc` is the only credentials file and stays
    git-ignored.
 

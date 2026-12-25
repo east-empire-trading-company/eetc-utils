@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from src.eetc_utils.options import (
+from eetc_utils.options import (
     find_strikes_in_range,
     calculate_option_price_black_scholes,
     calculate_underlying_iv_from_option_iv,

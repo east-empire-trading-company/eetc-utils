@@ -13,8 +13,6 @@ pub const TOLERANCE: f64 = 1e-12;
 
 static VECTORS: LazyLock<Value> = LazyLock::new(|| {
     let path: PathBuf = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("the crate lives in rust/, so it has a parent")
         .join("testdata")
         .join("vectors.json");
     let raw = std::fs::read_to_string(&path).unwrap_or_else(|e| {

@@ -75,15 +75,18 @@ behaviour differs, and why.
 
 ## Development
 
+From the repository root, where `Cargo.toml` lives:
+
 ```bash
-cargo test   --manifest-path rust/Cargo.toml
-cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
-cargo fmt    --manifest-path rust/Cargo.toml --check
+make test-rust      # cargo test
+make lint-rust      # cargo clippy --all-targets -- -D warnings
+make reformat-rust  # cargo fmt
+make build-rust     # cargo package, without uploading
 ```
 
-The repository root holds the Python package; see its `README.md` and
+The Python package lives in `src/python/`; see the root `README.md` and
 `CLAUDE.md`.
 
 ## License
 
-MIT. See `../LICENSE`.
+MIT. See `../../LICENSE`.

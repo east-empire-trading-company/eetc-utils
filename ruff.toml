@@ -7,6 +7,7 @@
 
 line-length = 88
 target-version = "py314"  # match requires-python
+src = ["src/python"]  # so eetc_utils sorts as first-party
 
 [lint]
 select = [
@@ -38,7 +39,7 @@ ignore = [
 ]
 
 [lint.per-file-ignores]
-"tests/**" = ["S101", "D100", "D101", "D102", "D103", "D104"]
+"src/python/tests/**" =["S101", "D100", "D101", "D102", "D103", "D104"]
 # A generator script reports what it wrote on stdout; that is its interface.
 "scripts/**" = ["T201"]
 

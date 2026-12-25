@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from src.eetc_utils.logging import (
+from eetc_utils.logging import (
     JSONFormatter,
     configure_logging,
     extract_trace_id,
