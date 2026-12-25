@@ -22,6 +22,40 @@ pub enum Error {
     /// A DataFrame operation failed, such as a missing or mistyped column.
     #[error("dataframe error: {0}")]
     Frame(String),
+
+    /// The request could not be sent, or the response could not be read.
+    #[error("request failed: {0}")]
+    Request(String),
+
+    /// The API answered with a status the endpoint does not accept.
+    ///
+    /// This is the counterpart of `requests.HTTPError`: a non-success status is
+    /// always an error, never an empty result.
+    #[error("{url} returned HTTP {status}: {body}")]
+    Status {
+        /// The status code returned.
+        status: u16,
+        /// The URL that was requested.
+        url: String,
+        /// The response body, which usually says what was wrong.
+        body: String,
+    },
+
+    /// A response body was not the JSON the endpoint is documented to return.
+    #[error("could not parse the response: {0}")]
+    Decode(String),
+}
+
+impl From<reqwest::Error> for Error {
+    fn from(error: reqwest::Error) -> Self {
+        Self::Request(error.to_string())
+    }
+}
+
+impl From<serde_json::Error> for Error {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Decode(error.to_string())
+    }
 }
 
 /// A `Result` whose error type is this crate's [`Error`].

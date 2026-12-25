@@ -26,6 +26,7 @@
 //! assert!(call > 0.0);
 //! ```
 
+pub mod clients;
 pub mod error;
 pub mod finance;
 mod frames;
